@@ -3,9 +3,8 @@
 『かまいたちの夜』をリスペクトした、独自の事件を描く推理サウンドノベル。
 実写背景と青いシルエットの人物で、閉ざされた舞台と土地の伝承を手掛かりにする。
 
-企画の正本は [`docs/concept.md`](docs/concept.md)。過去の inbox から移した未整理案は
-[`docs/idea-inbox.md`](docs/idea-inbox.md) に分けてある。notes 側の
-`dev/dessama.md` は非公開情報を含む索引。
+企画の正本は [`docs/concept.md`](docs/concept.md)。notes 側の `dev/dessama.md` は
+非公開情報を含む索引。
 
 ## 状態
 
