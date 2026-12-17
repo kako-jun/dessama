@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { extname, resolve, sep } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const project = { name: 'dessama', title: 'でっさまの夜', repo: 'kako-jun/dessama', scriptsDir: 'content/scripts' };
+const project = { name: 'dessama', title: 'でっさまの夜', repo: 'kako-jun/dessama', scriptsDir: 'content/scripts/ja' };
 const base = '/api/projects/dessama/';
 const types = { '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.ogg': 'audio/ogg' };
 const allowedOrigins = new Set(['http://127.0.0.1:7374', 'http://localhost:7374']);
