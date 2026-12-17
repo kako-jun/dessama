@@ -7,7 +7,7 @@ font_family: "Hina Mincho, serif"
 font_size: 26
 skip_enabled: false
 debug_enabled: false
-seekbar_color: "#8da4ce"
+seekbar_color: "#ef40ad"
 ---
 
 ## hub: 本編

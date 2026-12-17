@@ -25,7 +25,6 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
             <span class="reader-cta-sub">タップして没入する</span>
           </button>
         </div>
-        <button class="reader-fs-toggle" type="button" data-fs-toggle data-dir="expand" aria-label="全画面で読む" hidden></button>
       </div>
       <footer class="reader-foot">
         <p role="status" data-status></p>
@@ -39,6 +38,7 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
     <script>
       import { chapters, readerUrl } from '../../lib/chapters.mjs';
       import { browserStorage, completeChapter, isStoryEnd, isUnlocked, readState } from '../../lib/progress.mjs';
+      import { pickExitFullscreenFn, pickFullscreenRequestFn, pickReaderToggleAction, resolveReaderToggleDirection, shouldExitFullscreen } from '../../lib/fullscreenReader';
 
       const reader = document.querySelector<HTMLElement>('[data-reader]')!;
       const stage = document.querySelector<HTMLElement>('[data-stage]')!;
@@ -46,8 +46,6 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
       const status = document.querySelector<HTMLElement>('[data-status]')!;
       const retrySave = document.querySelector<HTMLButtonElement>('[data-retry-save]')!;
       const nextLink = document.querySelector<HTMLAnchorElement>('[data-next]')!;
-      const startActions = stage.querySelector<HTMLElement>('.start-actions')!;
-      const toggle = stage.querySelector<HTMLButtonElement>('[data-fs-toggle]')!;
       const fullscreenDocument = document as Document & {
         webkitFullscreenElement?: Element | null;
         webkitExitFullscreen?: () => Promise<void> | void;
@@ -71,37 +69,40 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
         nextLink.hidden = !(read && next && isUnlocked(next, state));
         if (next) nextLink.href = `/main/${next.id}/`;
       }
-      function inFullscreen() {
-        return (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) === stage;
+      const TOGGLE_ACTIVE_HOLD_MS = 2800;
+      function createToggle(): HTMLButtonElement {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'reader-fs-toggle';
+        toggle.setAttribute('data-fs-toggle', '');
+        toggle.setAttribute('aria-label', '全体表示を切り替える');
+        toggle.dataset.dir = 'expand';
+        let holdTimer: number | undefined;
+        const nudgeActive = () => {
+          toggle.classList.add('is-active');
+          if (holdTimer !== undefined) window.clearTimeout(holdTimer);
+          holdTimer = window.setTimeout(() => toggle.classList.remove('is-active'), TOGGLE_ACTIVE_HOLD_MS);
+        };
+        toggle.addEventListener('pointerdown', nudgeActive);
+        toggle.addEventListener('focus', nudgeActive);
+        toggle.addEventListener('click', () => {
+          const action = pickReaderToggleAction(fullscreenDocument.fullscreenElement, fullscreenDocument.webkitFullscreenElement);
+          try {
+            const fn = action === 'request' ? pickFullscreenRequestFn(fullscreenStage) : pickExitFullscreenFn(fullscreenDocument);
+            Promise.resolve(fn?.()).catch(() => {});
+          } catch {} // Fullscreen may be unavailable or denied; embedded playback continues.
+        });
+        return toggle;
       }
-      function syncFullscreenToggle() {
-        const active = inFullscreen();
-        toggle.dataset.dir = active ? 'collapse' : 'expand';
-        toggle.setAttribute('aria-label', active ? '全画面を終了する' : '全画面で読む');
+      function syncToggleDirection(toggle: HTMLButtonElement) {
+        toggle.dataset.dir = resolveReaderToggleDirection(fullscreenDocument.fullscreenElement, fullscreenDocument.webkitFullscreenElement);
       }
-      async function fullscreen() {
+      function exitFullscreenIfActive() {
+        if (!shouldExitFullscreen(fullscreenDocument.fullscreenElement, fullscreenDocument.webkitFullscreenElement)) return;
         try {
-          if (inFullscreen()) {
-            const exit = document.exitFullscreen || fullscreenDocument.webkitExitFullscreen;
-            await exit?.call(document);
-          } else {
-            const request = stage.requestFullscreen || fullscreenStage.webkitRequestFullscreen;
-            await request?.call(stage);
-          }
-        } catch {} // Fullscreen may be unavailable or denied; embedded playback continues.
-        syncFullscreenToggle();
+          Promise.resolve(pickExitFullscreenFn(fullscreenDocument)?.()).catch(() => {});
+        } catch {}
       }
-      let holdTimer: number | undefined;
-      function nudgeToggle() {
-        toggle.classList.add('is-active');
-        window.clearTimeout(holdTimer);
-        holdTimer = window.setTimeout(() => toggle.classList.remove('is-active'), 2800);
-      }
-      toggle.addEventListener('pointerdown', nudgeToggle);
-      toggle.addEventListener('focus', nudgeToggle);
-      toggle.addEventListener('click', () => void fullscreen());
-      document.addEventListener('fullscreenchange', syncFullscreenToggle);
-      document.addEventListener('webkitfullscreenchange', syncFullscreenToggle);
       function mount(full: boolean) {
         if (frame || !isUnlocked(chapter, state)) return;
         let url: URL;
@@ -113,12 +114,17 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
         frame.title = chapter.title;
         frame.allow = 'autoplay; fullscreen';
         frame.allowFullscreen = true;
-        startActions.remove();
-        stage.prepend(frame);
-        toggle.hidden = false;
-        syncFullscreenToggle();
-        if (full) void fullscreen();
-        frame.focus();
+        const toggle = createToggle();
+        stage.replaceChildren(frame, toggle);
+        const changeHandler = () => syncToggleDirection(toggle);
+        document.addEventListener('fullscreenchange', changeHandler);
+        document.addEventListener('webkitfullscreenchange', changeHandler);
+        syncToggleDirection(toggle);
+        if (full) {
+          try {
+            Promise.resolve(pickFullscreenRequestFn(fullscreenStage)?.()).catch(() => {});
+          } catch {}
+        }
       }
       document.querySelector('[data-start]')?.addEventListener('click', () => mount(false));
       document.querySelector('[data-start-fullscreen]')?.addEventListener('click', () => mount(true));
@@ -132,7 +138,7 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
       window.addEventListener('message', event => {
         if (!isStoryEnd(event, expectedOrigin, frame?.contentWindow, chapter.scene)) return;
         saveCompletion();
-        if (inFullscreen()) void fullscreen();
+        exitFullscreenIfActive();
       });
       window.addEventListener('pageshow', () => { state = readState(browserStorage(window)); render(); });
       window.addEventListener('storage', () => { state = readState(browserStorage(window)); render(); });
