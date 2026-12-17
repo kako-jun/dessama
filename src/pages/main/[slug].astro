@@ -1,0 +1,94 @@
+---
+import '../../styles/game.css';
+import { chapters, productionPlayer } from '../../lib/chapters.mjs';
+export function getStaticPaths() { return chapters.map(chapter => ({ params: { slug: chapter.id }, props: { chapter } })); }
+const { chapter } = Astro.props;
+const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
+---
+<!doctype html>
+<html lang="ja">
+  <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>{chapter.title}｜でっさまの夜</title></head>
+  <body class="scene-bg reader-page">
+    <main class="reader-body" data-reader={chapter.id} data-external={external}>
+      <header class="reader-head"><a href="/#story">本編へ</a><h1>{chapter.title}</h1></header>
+      <section data-gate hidden><p>前の章を読み終えると、この章が開きます。</p></section>
+      <div class="reader-stage scene-bg" data-stage hidden>
+        <div class="start-actions">
+          <button class="action" data-start>読む</button>
+          <button class="action" data-start-fullscreen>全画面で読む</button>
+        </div>
+      </div>
+      <footer class="reader-foot">
+        <p role="status" data-status></p>
+        <button class="action" type="button" data-retry-save hidden>保存を再試行</button>
+        <a data-next hidden>次の章へ</a>
+      </footer>
+      <noscript>本編を読むにはJavaScriptを有効にしてください。</noscript>
+    </main>
+    <script>
+      import { chapters, readerUrl } from '../../lib/chapters.mjs';
+      import { browserStorage, completeChapter, isStoryEnd, isUnlocked, readState } from '../../lib/progress.mjs';
+
+      const reader = document.querySelector<HTMLElement>('[data-reader]')!;
+      const stage = document.querySelector<HTMLElement>('[data-stage]')!;
+      const gate = document.querySelector<HTMLElement>('[data-gate]')!;
+      const status = document.querySelector<HTMLElement>('[data-status]')!;
+      const retrySave = document.querySelector<HTMLButtonElement>('[data-retry-save]')!;
+      const nextLink = document.querySelector<HTMLAnchorElement>('[data-next]')!;
+      const chapter = chapters.find(ch => ch.id === reader.dataset.reader)!;
+      const next = chapters[chapters.indexOf(chapter) + 1];
+      let state = readState(browserStorage(window));
+      let frame: HTMLIFrameElement | undefined;
+      let expectedOrigin = '';
+      let pendingCompletion = false;
+      function render() {
+        const open = isUnlocked(chapter, state);
+        gate.hidden = open;
+        stage.hidden = !open;
+        const read = state.completedStoryIds.includes(chapter.id);
+        status.textContent = pendingCompletion ? '読了を保存できません。ブラウザーでサイトデータの保存を許可してから再試行してください。' : read ? '読了' : '';
+        retrySave.hidden = !pendingCompletion;
+        nextLink.hidden = !(read && next && isUnlocked(next, state));
+        if (next) nextLink.href = `/main/${next.id}/`;
+      }
+      async function fullscreen() {
+        try {
+          if (document.fullscreenElement === stage) await document.exitFullscreen();
+          else if (stage.requestFullscreen) await stage.requestFullscreen();
+        } catch {}
+      }
+      function mount(full: boolean) {
+        if (frame || !isUnlocked(chapter, state)) return;
+        let url: URL;
+        try { url = readerUrl(chapter, reader.dataset.external); }
+        catch { status.textContent = 'プレイヤーのURLを確認してください。'; return; }
+        expectedOrigin = url.origin;
+        frame = document.createElement('iframe');
+        frame.src = url.href;
+        frame.title = chapter.title;
+        frame.allow = 'autoplay; fullscreen';
+        frame.allowFullscreen = true;
+        stage.replaceChildren(frame);
+        if (full) void fullscreen();
+        frame.focus();
+      }
+      document.querySelector('[data-start]')?.addEventListener('click', () => mount(false));
+      document.querySelector('[data-start-fullscreen]')?.addEventListener('click', () => mount(true));
+      function saveCompletion() {
+        const result = completeChapter(chapter, state, browserStorage(window));
+        state = result.state;
+        pendingCompletion = result.outcome === 'storage-error';
+        render();
+      }
+      retrySave.addEventListener('click', () => { if (pendingCompletion) saveCompletion(); });
+      window.addEventListener('message', event => {
+        if (!isStoryEnd(event, expectedOrigin, frame?.contentWindow, chapter.scene)) return;
+        saveCompletion();
+        if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+      });
+      window.addEventListener('pageshow', () => { state = readState(browserStorage(window)); render(); });
+      window.addEventListener('storage', () => { state = readState(browserStorage(window)); render(); });
+      render();
+    </script>
+  </body>
+</html>

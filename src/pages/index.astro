@@ -1,0 +1,97 @@
+---
+import '../styles/game.css';
+import '../styles/landing.css';
+import { chapters } from '../lib/chapters.mjs';
+import nightSea from '../../assets/images/landing/night-sea.webp';
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#080c15">
+    <meta name="robots" content="noindex">
+    <title>でっさまの夜</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hina+Mincho&display=swap">
+  </head>
+  <body class="landing">
+    <div class="landing-sea" data-parallax aria-hidden="true">
+      <img src={nightSea.src} width={nightSea.width} height={nightSea.height} alt="" loading="eager" fetchpriority="high">
+    </div>
+    <main class="landing-content">
+      <section class="landing-cover" aria-labelledby="game-title">
+        <h1 id="game-title" class="landing-title">でっさまの夜</h1>
+        <a class="landing-enter" href="#story">本編を読む <span aria-hidden="true">↓</span></a>
+      </section>
+      <section id="story" class="landing-story" aria-labelledby="story-title">
+        <div class="landing-story-inner">
+          <h2 id="story-title">本編</h2>
+          <ul class="story-list">
+            {chapters.map(ch => <li data-chapter={ch.id} hidden={!!ch.requires}>
+              <a href={`/main/${ch.id}/`}>{ch.title}<span class="mark" hidden>読了</span></a>
+            </li>)}
+          </ul>
+        </div>
+      </section>
+    </main>
+    <script>
+      import { chapters } from '../lib/chapters.mjs';
+      import { browserStorage, isUnlocked, readState } from '../lib/progress.mjs';
+
+      function render() {
+        const state = readState(browserStorage(window));
+        for (const chapter of chapters) {
+          const row = document.querySelector<HTMLElement>(`[data-chapter="${chapter.id}"]`);
+          if (!row) continue;
+          row.hidden = !isUnlocked(chapter, state);
+          const mark = row.querySelector<HTMLElement>('.mark');
+          if (mark) mark.hidden = !state.completedStoryIds.includes(chapter.id);
+        }
+      }
+      render();
+      window.addEventListener('pageshow', render);
+      window.addEventListener('storage', render);
+
+      // 背景がゆっくり近づく中を、手前の題字と本編入口がスクロールする。
+      const sea = document.querySelector<HTMLElement>('[data-parallax]');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (sea) {
+        let frame = 0;
+        let currentZoom = 1;
+        let targetZoom = 1;
+
+        function animate() {
+          const delta = targetZoom - currentZoom;
+          if (Math.abs(delta) < 0.001) {
+            currentZoom = targetZoom;
+            frame = 0;
+          } else {
+            currentZoom += delta * 0.14;
+            frame = window.requestAnimationFrame(animate);
+          }
+          sea!.style.setProperty('--sea-zoom', currentZoom.toFixed(4));
+        }
+
+        function updateZoom() {
+          const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+          const progress = Math.min(1, Math.max(0, window.scrollY / max));
+          targetZoom = reducedMotion.matches ? 1 : 1 + progress * 0.12;
+          if (reducedMotion.matches) {
+            window.cancelAnimationFrame(frame);
+            frame = 0;
+            currentZoom = 1;
+            sea!.style.setProperty('--sea-zoom', '1');
+          } else if (!frame) {
+            frame = window.requestAnimationFrame(animate);
+          }
+        }
+
+        updateZoom();
+        window.addEventListener('scroll', updateZoom, { passive: true });
+        window.addEventListener('resize', updateZoom, { passive: true });
+        window.addEventListener('pageshow', updateZoom);
+        reducedMotion.addEventListener('change', updateZoom);
+      }
+    </script>
+  </body>
+</html>
