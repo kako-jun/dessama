@@ -4,7 +4,7 @@
 
 ## トップページ
 
-夜の雪の海を描いた背景素材 `assets/images/landing/night-sea.webp` と、透過 SVG の縦書きの題字 `assets/images/landing/title-ja.svg` を重ねる。『かまいたちの夜』へのオマージュとして、大きな「夜」を末尾に置き、血を連想する滴はマゼンタで描く。英語版の題字素材 `assets/images/landing/title-en.svg` も用意する（仮題: The Night of Dessama）。スクロールに応じて海の背景がゆっくり近づくパララックス演出を使う。人物と人影は本編の素材とし、トップページには置かない。スクロールまたは「本編を読む」のリンクから章一覧へ移動する。
+夜の雪の海を描いた背景素材 `assets/images/landing/night-sea.webp` と、透過 SVG の縦書きの題字 `assets/images/landing/title-ja.svg` を重ねる。『かまいたちの夜』へのオマージュとして、傾きと大小の異なる文字を右寄りの列に置き、末尾の大きな「夜」を左へずらす。筆の揺らぎと淡い縁取りを加え、題字と滴をマゼンタで描く。英語版の題字素材 `assets/images/landing/title-en.svg` も同じ色と縁取りで用意する（仮題: The Night of Dessama）。スクロールに応じて海の背景がゆっくり近づくパララックス演出を使う。人物と人影は本編の素材とし、トップページには置かない。スクロールまたは「本編を読む」のリンクから章一覧へ移動する。
 
 ## 本番の接続
 
