@@ -6,11 +6,17 @@
 
 夜の雪の海を描いた背景素材 `assets/images/landing/night-sea.webp` と、透過 SVG の縦書きの題字 `assets/images/landing/title-ja.svg` を重ねる。『かまいたちの夜』へのオマージュとして、傾きと大小の異なる文字を右寄りの列に置き、末尾の大きな「夜」を左へずらす。筆の揺らぎと淡い縁取りを加え、題字と滴をマゼンタで描く。英語版の題字素材 `assets/images/landing/title-en.svg` も同じ色と縁取りで用意する（仮題: The Night of Dessama）。スクロールに応じて海の背景がゆっくり近づくパララックス演出を使う。人物と人影は本編の素材とし、トップページには置かない。スクロールまたは「本編を読む」のリンクから章一覧へ移動する。
 
+## フッター
+
+章一覧と各章ページの末尾に `src/components/SiteFooter.astro` の奥付を置く。作品名の右にビルド日時の日本時間の日付を `vYYYY-MM-DD` で表示する。`npm run build` が `PUBLIC_BUILD_DATE` を設定し、開発時は `vdev` と表示する。QR コードは 120px 四方の予定地として用意し、素材が完成したら画像と差し替える。作者のサイト（llll-ll.com）と著作権表記、Nostalgic の訪問数（ID `dessama-9074e5e0`、`type="total"`、`format="text"`）をその下に並べる。
+
 ## 本番の接続
 
 1. このリポジトリの差分を反映する。
 2. name-name の `worker/src/projects.ts` に `name: "dessama"`、`repo: "kako-jun/dessama"`、`scriptsDir: "content/scripts"`、`unlisted: true` を指定して Worker をデプロイする。`unlisted: true` により未ログインのプロジェクト一覧には表示されず、URL から直接プレイできる。登録用の差分は別ファイル。フロントエンドのコード変更は不要。
 3. Web をビルド・配信する。開発用の公開先は `https://dessama.llll-ll.com/`、プレイヤーは既定で `https://name-name.llll-ll.com/play/dessama?scene=…`。章を個別再生できることと、第2章への直リンクが読了まで閉じることを確認する。試作期間中のページには `noindex` を設定し、URL を共有しない運用とする。
+
+章の開始前は「読む」「全画面で読む」を縦に同じ高さで並べ、どちらでも埋め込みプレイヤーを開始する。全画面化できない環境では通常表示で続けられる。再生中は枠の右上にマゼンタの三角ボタンを薄く常駐させ、全画面表示への切り替え・解除に使う。全画面状態の変化に三角の向きを同期し、操作時は2.8秒間濃く表示する。章一覧の「読了」もマゼンタで示す。
 
 終劇時には name-name が `{source:"name-name", type:"story-ended", scene, project}` を親に通知する。親は送信元オリジンと iframe、作品名とシーンIDを照合し、`localStorage["dessama"]` に読了を記録する。章の読了が次の章の表示・再生条件になる。保存できないときは次章を開かず、サイトデータの保存を許可してから「保存を再試行」で同じ読了を記録できる。これは端末ごとの進捗であって、公開ファイルのアクセス制御ではない。
 

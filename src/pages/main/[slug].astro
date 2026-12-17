@@ -1,5 +1,6 @@
 ---
 import '../../styles/game.css';
+import SiteFooter from '../../components/SiteFooter.astro';
 import { chapters, productionPlayer } from '../../lib/chapters.mjs';
 export function getStaticPaths() { return chapters.map(chapter => ({ params: { slug: chapter.id }, props: { chapter } })); }
 const { chapter } = Astro.props;
@@ -8,15 +9,23 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
 <!doctype html>
 <html lang="ja">
   <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>{chapter.title}｜でっさまの夜</title></head>
-  <body class="scene-bg reader-page">
+  <body class="scene-bg">
+    <div class="reader-page">
     <main class="reader-body" data-reader={chapter.id} data-external={external}>
       <header class="reader-head"><a href="/#story">本編へ</a><h1>{chapter.title}</h1></header>
       <section data-gate hidden><p>前の章を読み終えると、この章が開きます。</p></section>
       <div class="reader-stage scene-bg" data-stage hidden>
         <div class="start-actions">
-          <button class="action" data-start>読む</button>
-          <button class="action" data-start-fullscreen>全画面で読む</button>
+          <button class="reader-cta" type="button" data-start>
+            <span class="reader-cta-title">読む</span>
+            <span class="reader-cta-sub">タップして始める</span>
+          </button>
+          <button class="reader-cta" type="button" data-start-fullscreen>
+            <span class="reader-cta-title">全画面で読む</span>
+            <span class="reader-cta-sub">タップして没入する</span>
+          </button>
         </div>
+        <button class="reader-fs-toggle" type="button" data-fs-toggle data-dir="expand" aria-label="全画面で読む" hidden></button>
       </div>
       <footer class="reader-foot">
         <p role="status" data-status></p>
@@ -25,6 +34,8 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
       </footer>
       <noscript>本編を読むにはJavaScriptを有効にしてください。</noscript>
     </main>
+    </div>
+    <SiteFooter />
     <script>
       import { chapters, readerUrl } from '../../lib/chapters.mjs';
       import { browserStorage, completeChapter, isStoryEnd, isUnlocked, readState } from '../../lib/progress.mjs';
@@ -35,6 +46,15 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
       const status = document.querySelector<HTMLElement>('[data-status]')!;
       const retrySave = document.querySelector<HTMLButtonElement>('[data-retry-save]')!;
       const nextLink = document.querySelector<HTMLAnchorElement>('[data-next]')!;
+      const startActions = stage.querySelector<HTMLElement>('.start-actions')!;
+      const toggle = stage.querySelector<HTMLButtonElement>('[data-fs-toggle]')!;
+      const fullscreenDocument = document as Document & {
+        webkitFullscreenElement?: Element | null;
+        webkitExitFullscreen?: () => Promise<void> | void;
+      };
+      const fullscreenStage = stage as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
       const chapter = chapters.find(ch => ch.id === reader.dataset.reader)!;
       const next = chapters[chapters.indexOf(chapter) + 1];
       let state = readState(browserStorage(window));
@@ -51,12 +71,37 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
         nextLink.hidden = !(read && next && isUnlocked(next, state));
         if (next) nextLink.href = `/main/${next.id}/`;
       }
+      function inFullscreen() {
+        return (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) === stage;
+      }
+      function syncFullscreenToggle() {
+        const active = inFullscreen();
+        toggle.dataset.dir = active ? 'collapse' : 'expand';
+        toggle.setAttribute('aria-label', active ? '全画面を終了する' : '全画面で読む');
+      }
       async function fullscreen() {
         try {
-          if (document.fullscreenElement === stage) await document.exitFullscreen();
-          else if (stage.requestFullscreen) await stage.requestFullscreen();
-        } catch {}
+          if (inFullscreen()) {
+            const exit = document.exitFullscreen || fullscreenDocument.webkitExitFullscreen;
+            await exit?.call(document);
+          } else {
+            const request = stage.requestFullscreen || fullscreenStage.webkitRequestFullscreen;
+            await request?.call(stage);
+          }
+        } catch {} // Fullscreen may be unavailable or denied; embedded playback continues.
+        syncFullscreenToggle();
       }
+      let holdTimer: number | undefined;
+      function nudgeToggle() {
+        toggle.classList.add('is-active');
+        window.clearTimeout(holdTimer);
+        holdTimer = window.setTimeout(() => toggle.classList.remove('is-active'), 2800);
+      }
+      toggle.addEventListener('pointerdown', nudgeToggle);
+      toggle.addEventListener('focus', nudgeToggle);
+      toggle.addEventListener('click', () => void fullscreen());
+      document.addEventListener('fullscreenchange', syncFullscreenToggle);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenToggle);
       function mount(full: boolean) {
         if (frame || !isUnlocked(chapter, state)) return;
         let url: URL;
@@ -68,7 +113,10 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
         frame.title = chapter.title;
         frame.allow = 'autoplay; fullscreen';
         frame.allowFullscreen = true;
-        stage.replaceChildren(frame);
+        startActions.remove();
+        stage.prepend(frame);
+        toggle.hidden = false;
+        syncFullscreenToggle();
         if (full) void fullscreen();
         frame.focus();
       }
@@ -84,7 +132,7 @@ const external = import.meta.env.PUBLIC_DESSAMA_PLAYER || productionPlayer;
       window.addEventListener('message', event => {
         if (!isStoryEnd(event, expectedOrigin, frame?.contentWindow, chapter.scene)) return;
         saveCompletion();
-        if (document.fullscreenElement === stage) document.exitFullscreen().catch(() => {});
+        if (inFullscreen()) void fullscreen();
       });
       window.addEventListener('pageshow', () => { state = readState(browserStorage(window)); render(); });
       window.addEventListener('storage', () => { state = readState(browserStorage(window)); render(); });

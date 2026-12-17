@@ -1,0 +1,112 @@
+---
+const buildVersion = `v${process.env.PUBLIC_BUILD_DATE || 'dev'}`;
+const counterId = 'dessama-9074e5e0';
+---
+
+<footer class="site-footer">
+  <p class="site-footer__title">
+    <span>でっさまの夜</span>
+    <span class="site-footer__version">{buildVersion}</span>
+  </p>
+  <div class="site-footer__details">
+    <div class="site-footer__qr" aria-label="QRコード予定地">QR CODE</div>
+    <p class="site-footer__author">
+      <a href="https://llll-ll.com" target="_blank" rel="noopener noreferrer">llll-ll.com</a>
+      <span>© kako-jun</span>
+    </p>
+    <p class="site-footer__visits">
+      <nostalgic-counter id={counterId} type="total" format="text"></nostalgic-counter>
+      人が訪れた
+    </p>
+  </div>
+</footer>
+
+<script is:inline src="https://nostalgic.llll-ll.com/components/visit.js" defer></script>
+
+<style>
+  .site-footer {
+    position: relative;
+    z-index: 1;
+    padding: 1.5rem 1rem max(1.5rem, env(safe-area-inset-bottom));
+    text-align: center;
+    color: #c2c5d0;
+    background: #05080cf0;
+    text-shadow: 0 1px 3px #000, 0 2px 12px #0009;
+  }
+
+  .site-footer p {
+    margin: 0;
+  }
+
+  .site-footer__title {
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+  }
+
+  .site-footer__version {
+    margin-left: 0.6em;
+    font-size: 0.68rem;
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .site-footer__details {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    margin-top: 1.25rem;
+  }
+
+  .site-footer__qr {
+    display: grid;
+    place-items: center;
+    box-sizing: content-box;
+    width: 120px;
+    height: 120px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #0b111a;
+    box-shadow: 0 2px 6px #000b, 0 0 16px #0007;
+    color: #9c9eac;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+  }
+
+  .site-footer__author {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem 0.55rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+  }
+
+  .site-footer__author span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .site-footer__author span::before {
+    content: '';
+    width: 1.8em;
+    height: 1px;
+    background: color-mix(in srgb,var(--accent) 52%,transparent);
+  }
+
+  .site-footer__author a {
+    text-decoration-color: color-mix(in srgb,var(--accent) 52%,transparent);
+  }
+
+  .site-footer__author a:hover {
+    color: var(--accent);
+  }
+
+  .site-footer__visits {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -4,6 +4,7 @@ import '../styles/landing.css';
 import { chapters } from '../lib/chapters.mjs';
 import nightSea from '../../assets/images/landing/night-sea.webp';
 import titleLogo from '../../assets/images/landing/title-ja.svg';
+import SiteFooter from "../components/SiteFooter.astro";
 ---
 <!doctype html>
 <html lang="ja">
@@ -35,6 +36,7 @@ import titleLogo from '../../assets/images/landing/title-ja.svg';
         </div>
       </section>
     </main>
+    <SiteFooter />
     <script>
       import { chapters } from '../lib/chapters.mjs';
       import { browserStorage, isUnlocked, readState } from '../lib/progress.mjs';
