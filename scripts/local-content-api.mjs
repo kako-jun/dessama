@@ -3,22 +3,56 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { extname, resolve, sep } from 'node:path';
+import { extname, relative, resolve, sep } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const project = { name: 'dessama', title: 'でっさまの夜', repo: 'kako-jun/dessama', scriptsDir: 'content/scripts' };
+const project = {
+  name: 'dessama',
+  title: 'でっさまの夜',
+  repo: 'kako-jun/dessama',
+  scriptsDirs: { ja: 'content/scripts/ja' },
+  fallbackLang: 'ja',
+};
 const base = '/api/projects/dessama/';
 const types = { '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.ogg': 'audio/ogg' };
 const allowedOrigins = new Set(['http://127.0.0.1:7374', 'http://localhost:7374']);
-async function scripts(dir) {
+async function scripts(lang) {
+  const dir = project.scriptsDirs[lang];
   const members = await readdir(resolve(root, dir), { withFileTypes: true });
   const list = await Promise.all(members.map(async member => {
     const path = dir + '/' + member.name;
-    if (member.isDirectory() && dir === project.scriptsDir) return scripts(path);
+    if (member.isDirectory() && dir === project.scriptsDirs[lang]) return scriptsInDirectory(lang, path);
     if (!member.isFile() || extname(path) !== '.md') return [];
     const data = await readFile(resolve(root, path));
     const title = data.toString('utf8').match(/^title: *"([^"]+)"$/m)?.[1] ?? null;
-    return [{ path, title, sha: sha(data), size: data.length, hidden: false }];
+    return [{
+      path,
+      relPath: relative(project.scriptsDirs[lang], path),
+      lang,
+      title,
+      sha: sha(data),
+      size: data.length,
+      hidden: member.name.toLowerCase() === 'data.md',
+    }];
+  }));
+  return list.flat();
+}
+async function scriptsInDirectory(lang, dir) {
+  const members = await readdir(resolve(root, dir), { withFileTypes: true });
+  const list = await Promise.all(members.map(async member => {
+    const path = dir + '/' + member.name;
+    if (!member.isFile() || extname(path) !== '.md') return [];
+    const data = await readFile(resolve(root, path));
+    const title = data.toString('utf8').match(/^title: *"([^"]+)"$/m)?.[1] ?? null;
+    return [{
+      path,
+      relPath: relative(project.scriptsDirs[lang], path),
+      lang,
+      title,
+      sha: sha(data),
+      size: data.length,
+      hidden: member.name.toLowerCase() === 'data.md',
+    }];
   }));
   return list.flat();
 }
@@ -38,13 +72,19 @@ const server = createServer(async (req, res) => {
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
     if (path === '/api/projects') return json({ projects: [project] });
-    if (path === base + 'scripts') return json({ scripts: await scripts(project.scriptsDir) });
+    if (path === base + 'scripts') {
+      const requestedLang = new URL(req.url, 'http://127.0.0.1').searchParams.get('lang');
+      const lang = Object.hasOwn(project.scriptsDirs, requestedLang ?? '')
+        ? requestedLang
+        : project.fallbackLang;
+      return json({ scripts: await scripts(lang) });
+    }
     if (!path.startsWith(base)) return json({ error: 'Not found' }, 404);
     const suffix = path.slice(base.length);
     if (suffix.startsWith('contents/content/scripts/')) {
       const name = suffix.slice('contents/'.length);
       const full = resolve(root, name);
-      if (!full.startsWith(resolve(root, project.scriptsDir) + sep) || extname(full) !== '.md') return json({ error:'Not found' },404);
+      if (!full.startsWith(resolve(root, project.scriptsDirs[project.fallbackLang]) + sep) || extname(full) !== '.md') return json({ error:'Not found' },404);
       const data = await readFile(full);
       return json({ path: name, sha: sha(data), content: data.toString('utf8'), encoding: 'utf-8' });
     }

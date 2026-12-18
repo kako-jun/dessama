@@ -1,6 +1,6 @@
 # でっさまの夜｜本編の雛形
 
-『せおはやみ』と同じ構成を使う。Web は Astro のトップページと本編入口、章ページを持ち、描画・文字送り・選択肢・終劇は既存の name-name プレイヤーに任せる。縦長ノベル表示は `content/scripts/script.md`、仮脚本は `content/scripts/main/`。背景と人影は差し替え用の素材で、実写の桔梗庵や確定シナリオではない。
+『せおはやみ』と同じ構成を使う。Web は Astro のトップページと本編入口、章ページを持ち、描画・文字送り・選択肢・終劇は既存の name-name プレイヤーに任せる。縦長ノベル表示は `content/scripts/ja/script.md`、仮脚本は `content/scripts/ja/main/`。背景と人影は差し替え用の素材で、実写の桔梗庵や確定シナリオではない。
 
 ## トップページ
 
@@ -13,10 +13,10 @@
 ## 本番の接続
 
 1. このリポジトリの差分を反映する。
-2. name-name の `worker/src/projects.ts` に `name: "dessama"`、`repo: "kako-jun/dessama"`、`scriptsDir: "content/scripts"`、`unlisted: true` を指定して Worker をデプロイする。`unlisted: true` により未ログインのプロジェクト一覧には表示されず、URL から直接プレイできる。登録用の差分は別ファイル。フロントエンドのコード変更は不要。
+2. name-name の `worker/src/projects.ts` に `name: "dessama"`、`repo: "kako-jun/dessama"`、`scriptsDirs: { ja: "content/scripts/ja" }`、`fallbackLang: "ja"`、`unlisted: true` を指定して Worker をデプロイする。`unlisted: true` により未ログインのプロジェクト一覧には表示されず、URL から直接プレイできる。登録用の差分は別ファイル。フロントエンドのコード変更は不要。
 3. Web をビルド・配信する。開発用の公開先は `https://dessama.llll-ll.com/`、プレイヤーは既定で `https://name-name.llll-ll.com/play/dessama?scene=…`。章を個別再生できることと、第2章への直リンクが読了まで閉じることを確認する。試作期間中のページには `noindex` を設定し、URL を共有しない運用とする。
 
-章の開始前は「読む」「全画面で読む」を縦に同じ高さで並べ、どちらでも埋め込みプレイヤーを開始する。全画面化できない環境では通常表示で続けられる。再生中は枠の右上にマゼンタの三角ボタンを薄く常駐させ、全画面表示への切り替え・解除に使う。せおはやみと同じ方式で標準と WebKit の Fullscreen API を選び、全画面状態の変化に三角の向き（通常は右上、全画面中は左下）を同期する。操作時は2.8秒間濃く表示する。章一覧の「読了」もマゼンタで示す。ゲーム内のシークバー、設定スライダー、オートボタンの有効時の色は `content/scripts/script.md` の `seekbar_color: "#ef40ad"` で揃える。
+章の開始前は「読む」「全画面で読む」を縦に同じ高さで並べ、どちらでも埋め込みプレイヤーを開始する。全画面化できない環境では通常表示で続けられる。再生中は枠の右上にマゼンタの三角ボタンを薄く常駐させ、全画面表示への切り替え・解除に使う。せおはやみと同じ方式で標準と WebKit の Fullscreen API を選び、全画面状態の変化に三角の向き（通常は右上、全画面中は左下）を同期する。操作時は2.8秒間濃く表示する。章一覧の「読了」もマゼンタで示す。ゲーム内のシークバー、設定スライダー、オートボタンの有効時の色は `content/scripts/ja/script.md` の `seekbar_color: "#ef40ad"` で揃える。
 
 終劇時には name-name が `{source:"name-name", type:"story-ended", scene, project}` を親に通知する。親は送信元オリジンと iframe、作品名とシーンIDを照合し、`localStorage["dessama"]` に読了を記録する。全画面中なら、せおはやみと同じように Fullscreen API で全画面表示を解除して埋め込み表示へ戻す。章の読了が次の章の表示・再生条件になる。保存できないときは次章を開かず、サイトデータの保存を許可してから「保存を再試行」で同じ読了を記録できる。これは端末ごとの進捗であって、公開ファイルのアクセス制御ではない。
 
