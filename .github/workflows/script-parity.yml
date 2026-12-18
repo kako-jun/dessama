@@ -1,0 +1,10 @@
+name: Script parity
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    uses: kako-jun/name-name/.github/workflows/script-parity.yml@main
+    with:
+      scripts_root: content/scripts
