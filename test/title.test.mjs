@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BG_OFFSET, BG_WIDTH, GRID, KEEP, computeStage } from '../src/lib/stage.mjs';
+import { createSnow, createWeather, readChips, weatherCycle } from '../src/lib/snow.mjs';
+
+function seeded(seed) {
+  let s = seed;
+  return () => (s = (s * 48271) % 2147483647) / 2147483647;
+}
+
+const screens = [
+  { width: 390, height: 844, dpr: 3, reserve: 92 },
+  { width: 320, height: 568, dpr: 2, reserve: 92 },
+  { width: 320, height: 568, dpr: 1, reserve: 92 },
+  { width: 844, height: 390, dpr: 3, reserve: 0 },
+  { width: 1280, height: 800, dpr: 1, reserve: 92 },
+  { width: 2560, height: 1080, dpr: 1, reserve: 92 },
+];
+
+test('どの画面比でも題字と灯が入口ボタンより上に残り、背景が画面を覆う', () => {
+  for (const screen of screens) {
+    const { dot, x, y, cols, rows } = computeStage(screen);
+    const label = JSON.stringify(screen);
+    assert.ok(Number.isInteger(x) && Number.isInteger(y), label);
+    assert.ok(x <= KEEP.left && x + screen.width / dot >= KEEP.right, label);
+    assert.ok(y <= KEEP.top, label);
+    assert.ok((KEEP.bottom - y) * dot <= screen.height - screen.reserve + 1, label);
+    assert.ok(x >= -BG_OFFSET && x + cols <= BG_WIDTH - BG_OFFSET, label);
+    assert.ok(y + rows <= GRID.height, label);
+  }
+});
+
+test('収まる画面では 1 ドットが端末の画素の整数倍になる', () => {
+  for (const screen of [screens[0], screens[3], screens[4]]) {
+    const pixels = computeStage(screen).dot * screen.dpr;
+    assert.ok(Math.abs(pixels - Math.round(pixels)) < 1e-9);
+  }
+});
+
+test('天気は静か→突風→凪→猛吹雪を繰り返し、周ごとに長さが変わる', () => {
+  const random = seeded(3);
+  const cycles = [weatherCycle(random), weatherCycle(random)];
+  for (const keys of cycles) {
+    const winds = keys.map(key => key.wind);
+    const gust = winds.findIndex(wind => wind > 3);
+    const lull = winds.findIndex((wind, i) => i > gust && wind <= 0.2);
+    assert.ok(gust > 0 && lull > gust);
+    assert.ok(winds.slice(lull).some(wind => wind >= 7));
+    assert.ok(winds.at(-1) < 0.5);
+  }
+  assert.notEqual(cycles[0].at(-1).t, cycles[1].at(-1).t);
+
+  const sample = createWeather(seeded(5));
+  let previous = sample(0);
+  for (let t = 1 / 30; t < 90; t += 1 / 30) {
+    const now = sample(t);
+    assert.ok(Math.abs(now.wind - previous.wind) < 1, `t=${t}`);
+    previous = now;
+  }
+});
+
+test('雪は半透明を使わず、吹雪で増える', () => {
+  const chip = new Uint8ClampedArray(20 * 20 * 4);
+  chip.set([248, 248, 248, 255], 0);
+  const chips = readChips(chip, 20);
+  assert.equal(chips[0].points.length, 1);
+
+  const snow = createSnow({ cols: 195, rows: 422, chips, random: seeded(1) });
+  const pixels = new Uint32Array(195 * 422);
+  const count = weather => {
+    snow.step(1 / 30, weather);
+    snow.draw(pixels);
+    assert.ok(pixels.every(pixel => pixel === 0 || pixel >>> 24 === 255));
+    return pixels.filter(Boolean).length;
+  };
+  const calm = count({ wind: 0.3, density: 0.22 });
+  const blizzard = count({ wind: 8, density: 1 });
+  assert.ok(blizzard > calm * 3, `${calm} -> ${blizzard}`);
+});

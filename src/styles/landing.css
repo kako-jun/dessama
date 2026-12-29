@@ -3,8 +3,8 @@
   font-family: "Hina Mincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
 }
 
+/* 背景・反射・題字・雪は同じ 256 ドット幅の格子。--dot が 1 ドット、--x/--y が左上の論理座標。 */
 .landing-sea {
-  --sea-zoom: 1;
   position: fixed;
   inset: 0;
   min-height: 100lvh;
@@ -13,22 +13,53 @@
   pointer-events: none;
 }
 
-.landing-sea img {
-  width: 100%;
-  height: 100%;
+.stage-world {
+  --dot: max(100vw / 256, 100lvh / 455);
+  --x: 0;
+  --y: 0;
   position: absolute;
-  inset: 0;
-  object-fit: cover;
-  object-position: 50% 22%;
-  transform: scale(var(--sea-zoom));
-  transform-origin: 50% 68%;
+  left: calc(var(--x) * var(--dot) * -1);
+  top: calc(var(--y) * var(--dot) * -1);
 }
 
-.landing-sea::after {
-  content: "";
+.stage-world img,
+.stage-world canvas {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #05080c26 0%, transparent 45%, #05080c42 100%);
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.stage-bg {
+  left: calc(-384 * var(--dot));
+  top: 0;
+  width: calc(1024 * var(--dot));
+  height: calc(455 * var(--dot));
+}
+
+.stage-glow {
+  left: calc(32 * var(--dot));
+  top: calc(78 * var(--dot));
+  width: calc(108 * var(--dot));
+  height: calc(342 * var(--dot));
+}
+
+.landing-title {
+  margin: 0;
+}
+
+.landing-title img {
+  left: 0;
+  top: 0;
+  width: calc(256 * var(--dot));
+  height: calc(455 * var(--dot));
+}
+
+.stage-snow {
+  left: calc(var(--x) * var(--dot));
+  top: calc(var(--y) * var(--dot));
+  width: calc(var(--cols, 0) * var(--dot));
+  height: calc(var(--rows, 0) * var(--dot));
 }
 
 .landing-content {
@@ -38,28 +69,19 @@
 
 .landing-cover {
   display: grid;
-  grid-template-rows: 1fr auto;
   justify-items: center;
-  align-items: center;
+  align-items: end;
   min-height: 100svh;
-  padding: clamp(24px, 5vh, 56px) 24px;
+  padding: 24px;
   padding-bottom: max(36px, env(safe-area-inset-bottom));
 }
 
-.landing-title {
-  margin: 0;
-  line-height: 0;
-}
-
-.landing-title img {
-  display: block;
-  width: auto;
-  height: clamp(180px, 65svh, 610px);
-  max-width: 100%;
-  object-fit: contain;
-  /* 街灯を避けて右に寄せる。縁は画像側にあるので、影は薄く一つだけ */
-  transform: translateX(8%);
-  filter: drop-shadow(0 2px 8px #0a061699);
+/* 横向きの低い画面では、題字に重ならないよう入口を右下へ寄せる */
+@media (orientation: landscape) and (max-height: 500px) {
+  .landing-cover {
+    justify-items: end;
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
 }
 
 .landing-enter {
@@ -106,11 +128,5 @@
 @media (prefers-reduced-motion: no-preference) {
   html:has(.landing) {
     scroll-behavior: smooth;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-sea img {
-    transform: none;
   }
 }
