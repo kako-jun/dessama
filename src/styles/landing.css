@@ -3,32 +3,82 @@
   font-family: "Hina Mincho", "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
 }
 
+/* 背景・反射・題字・雪は同じ 256 ドット幅の格子。--dot が 1 ドット、--x/--y が左上の論理座標。 */
 .landing-sea {
-  --sea-zoom: 1;
   position: fixed;
   inset: 0;
   min-height: 100lvh;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  background: #000;
 }
 
-.landing-sea img {
-  width: 100%;
-  height: 100%;
+/* ゲーム画面は縦長。横長の画面では中央に 9:16 の枠を出し、左右は黒の余白にする */
+.stage-frame {
   position: absolute;
-  inset: 0;
-  object-fit: cover;
-  object-position: 50% 22%;
-  transform: scale(var(--sea-zoom));
-  transform-origin: 50% 68%;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, calc(100lvh * 9 / 16));
+  transform: translateX(-50%);
+  overflow: hidden;
+  container-type: size;
 }
 
-.landing-sea::after {
-  content: "";
+.stage-world {
+  --dot: max(100cqw / 256, 100cqh / 455);
   position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #05080c26 0%, transparent 45%, #05080c42 100%);
+  /* JS の前も題字が中央に来る位置。JS が --left/--top を上書きする */
+  left: var(--left, clamp(100cqw - 256 * var(--dot), 50cqw - 144 * var(--dot), 0px));
+  top: var(--top, 0px);
+}
+
+.stage-world img,
+.stage-world canvas {
+  position: absolute;
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.stage-bg {
+  left: 0;
+  top: 0;
+  width: calc(256 * var(--dot));
+  height: calc(455 * var(--dot));
+}
+
+.stage-sea {
+  left: 0;
+  top: calc(155 * var(--dot));
+  width: calc(256 * var(--dot));
+  height: calc(300 * var(--dot));
+}
+
+.stage-lamp {
+  left: calc(66 * var(--dot));
+  top: calc(80 * var(--dot));
+  width: calc(41 * var(--dot));
+  height: calc(36 * var(--dot));
+}
+
+.landing-title {
+  margin: 0;
+}
+
+.landing-title img {
+  left: 0;
+  top: 0;
+  width: calc(256 * var(--dot));
+  height: calc(455 * var(--dot));
+}
+
+.stage-snow {
+  left: calc(var(--x) * var(--dot));
+  top: calc(var(--y) * var(--dot));
+  width: calc(var(--cols, 0) * var(--dot));
+  height: calc(var(--rows, 0) * var(--dot));
 }
 
 .landing-content {
@@ -38,28 +88,19 @@
 
 .landing-cover {
   display: grid;
-  grid-template-rows: 1fr auto;
   justify-items: center;
-  align-items: center;
+  align-items: end;
   min-height: 100svh;
-  padding: clamp(24px, 5vh, 56px) 24px;
+  padding: 24px;
   padding-bottom: max(36px, env(safe-area-inset-bottom));
 }
 
-.landing-title {
-  margin: 0;
-  line-height: 0;
-}
-
-.landing-title img {
-  display: block;
-  width: auto;
-  height: clamp(180px, 65svh, 610px);
-  max-width: 100%;
-  object-fit: contain;
-  /* 街灯を避けて右に寄せる。縁は画像側にあるので、影は薄く一つだけ */
-  transform: translateX(8%);
-  filter: drop-shadow(0 2px 8px #0a061699);
+/* 横向きの低い画面では、題字に重ならないよう入口を右の余白へ寄せる */
+@media (orientation: landscape) and (max-height: 500px) {
+  .landing-cover {
+    justify-items: end;
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
 }
 
 .landing-enter {
@@ -106,11 +147,5 @@
 @media (prefers-reduced-motion: no-preference) {
   html:has(.landing) {
     scroll-behavior: smooth;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-sea img {
-    transform: none;
   }
 }
