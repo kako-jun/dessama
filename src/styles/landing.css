@@ -28,11 +28,10 @@
 
 .stage-world {
   --dot: max(100cqw / 256, 100cqh / 455);
-  --x: 0;
-  --y: 0;
   position: absolute;
-  left: calc(var(--x) * var(--dot) * -1);
-  top: calc(var(--y) * var(--dot) * -1);
+  /* JS の前も題字が中央に来る位置。JS が --left/--top を上書きする */
+  left: var(--left, clamp(100cqw - 256 * var(--dot), 50cqw - 144 * var(--dot), 0px));
+  top: var(--top, 0px);
 }
 
 .stage-world img,

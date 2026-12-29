@@ -1,25 +1,25 @@
 # /// script
 # dependencies = ["pillow"]
 # ///
-"""トップ画面のドット絵素材を作る。
+"""トップ画面の灯と反射のコマ、大粒の雪片を作る。
 
-使い方: uv run scripts/build-title-assets.py <背景256x455.png> <題字256x455.png> <雪片アトラス(6x6).webp>
-出力は assets/images/landing/。座標はすべて 256 ドット幅の論理格子。
+使い方: uv run scripts/build-title-assets.py
+入力は assets/images/landing/ の title-bg.png (256x455) と scripts/title-flakes-atlas.webp (6x6 の雪片)。
+出力は title-glow.png と title-flakes.png。座標はすべて 256 ドット幅の論理格子。
 """
 import math
 import random
-import sys
 from pathlib import Path
 
 from PIL import Image
 
-OUT = Path(__file__).resolve().parent.parent / "assets/images/landing"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets/images/landing"
 W, H = 256, 455
 
-bg = Image.open(sys.argv[1]).convert("RGB")
-logo = Image.open(sys.argv[2]).convert("RGBA")
-atlas = Image.open(sys.argv[3]).getchannel("A")
-assert bg.size == (W, H) and logo.size == (W, H)
+bg = Image.open(OUT / "title-bg.png").convert("RGB")
+atlas = Image.open(ROOT / "scripts/title-flakes-atlas.webp").getchannel("A")
+assert bg.size == (W, H)
 
 
 # --- 灯と海の反射 -----------------------------------------------------------
@@ -136,8 +136,5 @@ def flake_sheet():
     return sheet
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-bg.save(OUT / "title-bg.png", optimize=True)
-logo.save(OUT / "title-logo.png", optimize=True)
 glow_sheet().save(OUT / "title-glow.png", optimize=True)
 flake_sheet().save(OUT / "title-flakes.png", optimize=True)

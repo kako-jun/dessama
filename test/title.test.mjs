@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GRID, KEEP, computeStage } from '../src/lib/stage.mjs';
+import { GRID, KEEP, LOGO, computeStage } from '../src/lib/stage.mjs';
 import { createSnow, createWeather, readChips, weatherCycle } from '../src/lib/snow.mjs';
 
 function seeded(seed) {
@@ -42,6 +42,30 @@ test('縦長の画面では 1 ドットが端末の画素の整数倍になり�
     const { dot, y } = computeStage(screen);
     assert.ok(Math.abs(dot * screen.dpr - Math.round(dot * screen.dpr)) < 1e-9);
     assert.ok((KEEP.bottom - y) * dot <= screen.height - screen.reserve + 1);
+  }
+});
+
+// 最初に見える高さ (svh) が背景の高さ (lvh) より低い端末。
+const shortView = [
+  { width: 375, height: 667, viewHeight: 553 },
+  { width: 360, height: 640, viewHeight: 560 },
+  { width: 414, height: 736, viewHeight: 622 },
+  { width: 320, height: 480 },
+  { width: 270, height: 480 },
+  { width: 390, height: 750, viewHeight: 600 },
+  { width: 390, height: 844, viewHeight: 663 },
+];
+
+test('入口の分を除いた高さに題字が収まり、枠は領域をはみ出さない', () => {
+  for (const view of shortView) {
+    const screen = { dpr: 2, reserve: 88, viewHeight: view.height, ...view };
+    screen.width = Math.min(screen.width, (screen.height * GRID.width) / GRID.height);
+    const { dot, x, y, boxWidth, boxHeight } = computeStage(screen);
+    const label = JSON.stringify(screen);
+    assert.ok((KEEP.bottom - y) * dot <= screen.viewHeight - screen.reserve + 1, label);
+    assert.ok(y <= KEEP.top, label);
+    assert.ok((LOGO.left - x) * dot >= 0 && (LOGO.right - x) * dot <= boxWidth + 1, label);
+    assert.ok(boxWidth <= screen.width && boxHeight <= screen.height, label);
   }
 });
 

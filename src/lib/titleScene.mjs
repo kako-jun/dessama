@@ -1,4 +1,4 @@
-import { computeStage } from './stage.mjs';
+import { GRID, LOGO, computeStage } from './stage.mjs';
 import { createSnow, createWeather, readChips } from './snow.mjs';
 
 const FRAME_MS = 1000 / 30;
@@ -47,16 +47,20 @@ export async function startTitleScene(root) {
   let last = 0;
   let frame = 0;
   let coverVisible = true;
+  let glowStep = -1;
 
   function scrollTitle() {
     if (!stage) return;
     title.style.transform = `translateY(calc(${-Math.round(window.scrollY / stage.dot)} * var(--dot)))`;
   }
 
+  // 灯と反射は段が変わった時だけ描き直す。
   function paintGlow() {
+    const step = glow && !reducedMotion.matches ? Math.floor(elapsed / GLOW_STEP_MS) % GLOW_STEPS : -1;
+    if (step === glowStep) return;
+    glowStep = step;
     glowContext.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
-    if (!glow || reducedMotion.matches) return;
-    const step = Math.floor(elapsed / GLOW_STEP_MS) % GLOW_STEPS;
+    if (step < 0) return;
     glowContext.drawImage(glow, step * glowCanvas.width, 0, glowCanvas.width, glowCanvas.height, 0, 0, glowCanvas.width, glowCanvas.height);
   }
 
@@ -76,17 +80,32 @@ export async function startTitleScene(root) {
   }
 
   function layout() {
-    const reserve = cover.offsetHeight - enter.offsetTop + 4;
-    const next = computeStage({
-      width: frameBox.clientWidth,
-      height: frameBox.clientHeight,
+    const height = root.clientHeight;
+    const size = {
+      width: Math.min(root.clientWidth, (height * GRID.width) / GRID.height),
+      height,
       viewHeight: cover.offsetHeight,
       dpr: window.devicePixelRatio || 1,
-      reserve,
-    });
+    };
+    let next = computeStage(size);
+    // 入口が題字の横 (右の余白) にあれば場所を空けない。重なる時だけ、その分を除いて決め直す。
+    const logoLeft = (root.clientWidth - next.boxWidth) / 2 + (LOGO.left - next.x) * next.dot;
+    const logoRight = logoLeft + (LOGO.right - LOGO.left) * next.dot;
+    if (enter.offsetLeft < logoRight && enter.offsetLeft + enter.offsetWidth > logoLeft) {
+      next = computeStage({ ...size, reserve: cover.offsetHeight - enter.offsetTop + 4 });
+    }
     const resized = !stage || next.cols !== stage.cols || next.rows !== stage.rows;
     stage = next;
+    Object.assign(frameBox.style, {
+      width: `${stage.boxWidth}px`,
+      height: `${stage.boxHeight}px`,
+      left: `${Math.round(((root.clientWidth - stage.boxWidth) / 2) * size.dpr) / size.dpr}px`,
+      bottom: 'auto',
+      transform: 'none',
+    });
     world.style.setProperty('--dot', `${stage.dot}px`);
+    world.style.setProperty('--left', `${-stage.x * stage.dot}px`);
+    world.style.setProperty('--top', `${-stage.y * stage.dot}px`);
     world.style.setProperty('--x', stage.x);
     world.style.setProperty('--y', stage.y);
     world.style.setProperty('--cols', stage.cols);
@@ -136,7 +155,10 @@ export async function startTitleScene(root) {
     update();
   }).observe(cover);
 
-  [chips, glow] = await Promise.all([loadChips(root.dataset.flakes), loadImage(root.dataset.glow)]);
+  // 読み込めない素材があっても、残りだけで動かす。
+  const [loadedChips, loadedGlow] = await Promise.allSettled([loadChips(root.dataset.flakes), loadImage(root.dataset.glow)]);
+  chips = loadedChips.value ?? [];
+  glow = loadedGlow.value;
   resetSnow();
   update();
 }
