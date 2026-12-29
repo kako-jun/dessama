@@ -82,7 +82,8 @@ export function createSea(pixels, mask) {
   const step = Int8Array.from(sines, v => (v > 0.88 ? 2 : v < -0.88 ? -1 : 0));
   const wobble = new Int32Array(W);
   const swell = new Int32Array(W);
-  const last = palette.length - 1;
+  // 波頭の段差はここまで。これより上は反射の明るい緑なので、段差では上げない。
+  const ceiling = palette.findLastIndex(color => luma(color) < luma(rgb(...RAMP[4])));
 
   return {
     /** 時刻 t の海 (256 x SEA_ROWS) の left 以上 right 未満の列を out へ描く。level は灯の明るさの段。 */
@@ -115,9 +116,10 @@ export function createSea(pixels, mask) {
           if (still[sy * W + sx]) sy = y;
           if (still[sy * W + sx]) sx = x;
           const from = sy * W + sx;
-          let k = index[from] + step[(crest[at] - drift + swell[x]) & WRAP];
+          const own = index[from];
+          let k = own + step[(crest[at] - drift + swell[x]) & WRAP];
           if (k < 0) k = 0;
-          else if (k > last) k = last;
+          else if (k > own && k > ceiling) k = own > ceiling ? own : ceiling;
           out[at] = lit[from] ? colors[k] : palette[k];
         }
       }

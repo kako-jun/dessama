@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { GRID, KEEP, LOGO, computeStage } from '../src/lib/stage.mjs';
 import { LAMP, LIGHT_LEVELS, SEA_ROWS, SEA_TOP, createSea, lightLevel } from '../src/lib/sea.mjs';
 import { createSnow, createWeather, readChips, weatherCycle } from '../src/lib/snow.mjs';
@@ -139,4 +141,67 @@ test('海は揺れても、止める画素と色の種類は保つ', () => {
   const lamp = new Uint32Array(LAMP.width * LAMP.height);
   sea.drawLamp(lamp, LIGHT_LEVELS - 1);
   assert.ok(lamp.every(color => color === 0 || color >>> 24 === 255));
+});
+
+/** 8bit の RGB / RGBA / パレット PNG を RGBA にする (テスト用)。 */
+function readPng(name) {
+  const file = readFileSync(new URL(`../assets/images/landing/${name}`, import.meta.url));
+  const chunks = {};
+  for (let at = 8; at < file.length; at += 12 + file.readUInt32BE(at)) {
+    const type = file.toString('latin1', at + 4, at + 8);
+    (chunks[type] ??= []).push(file.subarray(at + 8, at + 8 + file.readUInt32BE(at)));
+  }
+  const [header] = chunks.IHDR;
+  const width = header.readUInt32BE(0);
+  const height = header.readUInt32BE(4);
+  assert.equal(header[8], 8, name);
+  const size = { 2: 3, 3: 1, 6: 4 }[header[9]];
+  const raw = inflateSync(Buffer.concat(chunks.IDAT));
+  const line = width * size;
+  const bytes = new Uint8Array(height * line);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (line + 1)];
+    for (let x = 0; x < line; x += 1) {
+      const a = x >= size ? bytes[y * line + x - size] : 0;
+      const b = y ? bytes[(y - 1) * line + x] : 0;
+      const c = y && x >= size ? bytes[(y - 1) * line + x - size] : 0;
+      const p = a + b - c;
+      const paeth = Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c)
+        ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c;
+      const predicted = [0, a, b, (a + b) >> 1, paeth][filter];
+      bytes[y * line + x] = raw[y * (line + 1) + 1 + x] + predicted;
+    }
+  }
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (let i = 0; i < width * height; i += 1) {
+    const source = header[9] === 3 ? chunks.PLTE[0].subarray(bytes[i] * 3, bytes[i] * 3 + 3) : bytes.subarray(i * size, i * size + 3);
+    data.set(source, i * 4);
+  }
+  return data;
+}
+
+test('岩や雪の画素は揺れず、反射でない画素が灯の緑にならない', () => {
+  const pixels = new Uint32Array(readPng('title-bg.png').buffer);
+  const mask = readPng('title-sea-mask.png');
+  const sea = createSea(pixels, mask);
+  const lamp = ((255 << 24) | (181 << 16) | (239 << 8) | 206) >>> 0;
+  // 各岩の雪の上の点 (原画の座標)。
+  const rocks = [
+    [57, 282], [125, 303], [165, 305], [180, 307], [205, 309], [225, 290], [250, 296],
+    [140, 336], [165, 341], [40, 368], [85, 380], [70, 434], [95, 437], [115, 445], [175, 452],
+  ];
+  for (const [x, y] of rocks) assert.equal(mask[(y * 256 + x) * 4], 255, `${x},${y}`);
+
+  const out = new Uint32Array(256 * SEA_ROWS);
+  for (let t = 0; t < 12; t += 1 / 12) {
+    sea.draw(out, t, LIGHT_LEVELS - 1);
+    let leaked = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const at = i + SEA_TOP * 256;
+      if (mask[at * 4] > 127) assert.equal(out[i], pixels[at]);
+      // 反射の光は波で数ドット動くので、光のある列の外だけを見る。
+      else if (out[i] === lamp && (at % 256 >= 150 || at % 256 < 24)) leaked += 1;
+    }
+    assert.equal(leaked, 0, `t=${t}`);
+  }
 });

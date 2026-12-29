@@ -53,6 +53,7 @@ export async function startTitleScene(root) {
   let last = 0;
   let frame = 0;
   let coverVisible = true;
+  let reduced = reducedMotion.matches;
   let seaStep = -1;
   let lampLevel = -1;
 
@@ -63,7 +64,7 @@ export async function startTitleScene(root) {
 
   // 海は 12 コマ/秒、灯は明るさの段が変わった時だけ描き直す。動きを止める時は原画を見せる。
   function paintSea() {
-    const step = sea && !reducedMotion.matches ? Math.floor((elapsed / 1000) * SEA_FPS) : -1;
+    const step = sea && !reduced ? Math.floor((elapsed / 1000) * SEA_FPS) : -1;
     if (step === seaStep) return;
     seaStep = step;
     if (step < 0) {
@@ -139,6 +140,8 @@ export async function startTitleScene(root) {
 
   function tick(now) {
     frame = window.requestAnimationFrame(tick);
+    // tick 中に .matches が先に切り替わると change が届かないことがあるので、ここでも見る。
+    if (syncMotion()) return;
     const delta = now - last;
     if (delta < FRAME_MS - 2) return;
     last = now;
@@ -149,8 +152,19 @@ export async function startTitleScene(root) {
     paintSea();
   }
 
+  function syncMotion() {
+    if (reducedMotion.matches === reduced) return false;
+    reduced = reducedMotion.matches;
+    weather = createWeather();
+    elapsed = 0;
+    resetSnow();
+    paintSea();
+    update();
+    return true;
+  }
+
   function update() {
-    const run = !reducedMotion.matches && !document.hidden && coverVisible;
+    const run = !reduced && !document.hidden && coverVisible;
     if (run && !frame) {
       last = performance.now();
       frame = window.requestAnimationFrame(tick);
@@ -166,13 +180,7 @@ export async function startTitleScene(root) {
   window.addEventListener('scroll', scrollTitle, { passive: true });
   window.addEventListener('pageshow', scrollTitle);
   document.addEventListener('visibilitychange', update);
-  reducedMotion.addEventListener('change', () => {
-    weather = createWeather();
-    elapsed = 0;
-    resetSnow();
-    paintSea();
-    update();
-  });
+  reducedMotion.addEventListener('change', syncMotion);
   new IntersectionObserver(entries => {
     coverVisible = entries.at(-1).isIntersecting;
     update();
