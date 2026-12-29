@@ -57,7 +57,9 @@
   height: clamp(180px, 65svh, 610px);
   max-width: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 2px 7px #21051cd9) drop-shadow(0 0 16px #0a0616b3);
+  /* 街灯を避けて右に寄せる。縁は画像側にあるので、影は薄く一つだけ */
+  transform: translateX(8%);
+  filter: drop-shadow(0 2px 8px #0a061699);
 }
 
 .landing-enter {

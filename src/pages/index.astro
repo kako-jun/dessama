@@ -3,7 +3,7 @@ import '../styles/game.css';
 import '../styles/landing.css';
 import { chapters } from '../lib/chapters.mjs';
 import nightSea from '../../assets/images/landing/night-sea.webp';
-import titleLogo from '../../assets/images/landing/title-ja.svg';
+import titleLogo from '../../assets/images/landing/title-ja.webp';
 import SiteFooter from "../components/SiteFooter.astro";
 ---
 <!doctype html>
@@ -22,7 +22,7 @@ import SiteFooter from "../components/SiteFooter.astro";
     </div>
     <main class="landing-content">
       <section class="landing-cover" aria-labelledby="game-title">
-        <h1 id="game-title" class="landing-title"><img src={titleLogo.src} alt="でっさまの夜" width="320" height="730" fetchpriority="high"></h1>
+        <h1 id="game-title" class="landing-title"><img src={titleLogo.src} alt="でっさまの夜" width={titleLogo.width} height={titleLogo.height} fetchpriority="high"></h1>
         <a class="landing-enter" href="#story">本編を読む <span aria-hidden="true">↓</span></a>
       </section>
       <section id="story" class="landing-story" aria-labelledby="story-title">
