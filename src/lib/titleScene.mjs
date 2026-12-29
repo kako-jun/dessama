@@ -25,6 +25,7 @@ async function loadChips(src) {
 }
 
 export async function startTitleScene(root) {
+  const frameBox = root.querySelector('.stage-frame');
   const world = root.querySelector('.stage-world');
   const snowCanvas = root.querySelector('.stage-snow');
   const glowCanvas = root.querySelector('.stage-glow');
@@ -32,7 +33,6 @@ export async function startTitleScene(root) {
   const cover = document.querySelector('.landing-cover');
   const enter = document.querySelector('.landing-enter');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const sideButton = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
   const snowContext = snowCanvas.getContext('2d');
   const glowContext = glowCanvas.getContext('2d');
 
@@ -76,10 +76,10 @@ export async function startTitleScene(root) {
   }
 
   function layout() {
-    const reserve = sideButton.matches ? 0 : cover.offsetHeight - enter.offsetTop + 4;
+    const reserve = cover.offsetHeight - enter.offsetTop + 4;
     const next = computeStage({
-      width: root.clientWidth,
-      height: root.clientHeight,
+      width: frameBox.clientWidth,
+      height: frameBox.clientHeight,
       viewHeight: cover.offsetHeight,
       dpr: window.devicePixelRatio || 1,
       reserve,

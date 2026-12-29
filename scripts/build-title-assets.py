@@ -15,117 +15,11 @@ from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "assets/images/landing"
 W, H = 256, 455
-OFFSET = 384  # 横長画面用に左右へ広げる幅。src/lib/stage.mjs の BG_OFFSET と揃える。
-WIDE = 1024
 
 bg = Image.open(sys.argv[1]).convert("RGB")
 logo = Image.open(sys.argv[2]).convert("RGBA")
 atlas = Image.open(sys.argv[3]).getchannel("A")
 assert bg.size == (W, H) and logo.size == (W, H)
-
-
-BLOCK, LAP = 40, 12
-
-
-def without_wire():
-    """電線の通り道を、7 ドット上の空で塗りつぶした原画。"""
-    points = [(92, 107), (116, 106), (140, 100), (166, 91), (192, 82), (216, 72), (W - 1, 53)]
-    clean = bg.copy()
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        for x in range(x0, x1 + 1):
-            wy = round(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
-            for y in range(wy - 3, wy + 4):
-                if not (x < 101 and y > 80):
-                    clean.putpixel((x, y), bg.getpixel((x, y - 7)))
-    return clean
-
-
-def clean_sheet(clean):
-    """継ぎ足しの元になる帯。空は灯のまわりを除く全幅、海は岩の少ない x=150..255。"""
-    sheet = Image.new("RGB", (223, H))
-    sheet.paste(clean.crop((0, 0, 70, H)), (0, 0))
-    sheet.paste(clean.crop((103, 0, W, H)), (70, 0))
-    sea = clean.crop((150, 0, W, H))
-    sea.paste(sea.crop((0, 212, sea.width, 284)), (0, 284))
-    sea.paste(sea.crop((0, 372, sea.width, 402)), (0, 425))
-    sea = sea.crop((0, 154, sea.width, H))
-    # 折り返しながら並べると、つなぎ目が出ない。
-    mirrored = sea.transpose(Image.FLIP_LEFT_RIGHT)
-    for i in range(3):
-        sheet.paste(mirrored if i % 2 else sea, (i * sea.width, 154))
-    return sheet
-
-
-def seam(cost):
-    """上から下へ、差の小さい画素をたどる切れ目を返す (行ごとの x)。"""
-    total = [cost[0][:]]
-    for row in cost[1:]:
-        prev = total[-1]
-        total.append([v + min(prev[max(0, x - 1) : x + 2]) for x, v in enumerate(row)])
-    x = min(range(LAP), key=total[-1].__getitem__)
-    path = [x]
-    for row in reversed(total[:-1]):
-        x = min(range(max(0, x - 1), min(LAP, x + 2)), key=row.__getitem__)
-        path.append(x)
-    return path[::-1]
-
-
-def quilt(canvas, start, sheet, rng):
-    """canvas の start より右を、sheet の塊を目立たない切れ目で重ねて埋める。"""
-    x = start - LAP
-    last = None
-    while x < canvas.width:
-        old = canvas.crop((x, 0, x + LAP, H)).load()
-        scored = []
-        for sx in range(sheet.width - BLOCK + 1):
-            if last is not None and abs(sx - last) < 8:
-                continue
-            src = sheet.load()
-            cost = [
-                [sum((a - b) ** 2 for a, b in zip(old[i, y], src[sx + i, y])) for i in range(LAP)]
-                for y in range(H)
-            ]
-            scored.append((sum(map(sum, cost)), sx, cost))
-        scored.sort()
-        _, last, cost = rng.choice(scored[:8])
-        for y, cut in enumerate(seam(cost)):
-            end = min(BLOCK, canvas.width - x)
-            for i in range(cut, end):
-                canvas.putpixel((x + i, y), sheet.getpixel((last + i, y)))
-        x += BLOCK - LAP
-
-
-def extend(edge, sheet, width, mirrored, rng):
-    """edge (原画を右向きの端にした帯) の右へ、折り返し少しと塊の継ぎ足しで width 列を作る。"""
-    canvas = Image.new("RGB", (edge.width + width, H))
-    canvas.paste(edge, (0, 0))
-    lip = edge.crop((edge.width - mirrored, 0, edge.width, H)).transpose(Image.FLIP_LEFT_RIGHT)
-    canvas.paste(lip, (edge.width, 0))
-    quilt(canvas, edge.width + mirrored, sheet, rng)
-    return canvas.crop((edge.width, 0, canvas.width, H))
-
-
-def wide_background():
-    wire = (132, 140, 140)
-    rng = random.Random(287)
-    clean = without_wire()
-    sheet = clean_sheet(clean)
-    flipped = bg.transpose(Image.FLIP_LEFT_RIGHT)
-    out = Image.new("RGB", (WIDE, H))
-    left = extend(flipped.crop((W - 40, 0, W, H)), sheet, OFFSET, 14, rng)
-    out.paste(left.transpose(Image.FLIP_LEFT_RIGHT), (0, 0))
-    out.paste(bg, (OFFSET, 0))
-    # 電線は折り返さないよう、消した帯から折り返して継ぎ足してから描き直す。
-    edge = bg.crop((W - 40, 0, W, H))
-    edge.paste(clean.crop((W - 24, 0, W, 150)), (16, 0))
-    out.paste(extend(edge, sheet, WIDE - OFFSET - W, 24, rng), (OFFSET + W, 0))
-    top = next((y for y in range(30, 80) if bg.getpixel((W - 1, y)) == wire), 52)
-    for i in range(1, 200):
-        y = round(top - i * 0.45)
-        if y < 0:
-            break
-        out.putpixel((OFFSET + W - 1 + i, y), wire)
-    return out
 
 
 # --- 灯と海の反射 -----------------------------------------------------------
@@ -243,7 +137,7 @@ def flake_sheet():
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-wide_background().save(OUT / "title-bg.png", optimize=True)
+bg.save(OUT / "title-bg.png", optimize=True)
 logo.save(OUT / "title-logo.png", optimize=True)
 glow_sheet().save(OUT / "title-glow.png", optimize=True)
 flake_sheet().save(OUT / "title-flakes.png", optimize=True)

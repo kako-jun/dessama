@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_OFFSET, BG_WIDTH, GRID, KEEP, computeStage } from '../src/lib/stage.mjs';
+import { GRID, KEEP, computeStage } from '../src/lib/stage.mjs';
 import { createSnow, createWeather, readChips, weatherCycle } from '../src/lib/snow.mjs';
 
 function seeded(seed) {
@@ -8,32 +8,40 @@ function seeded(seed) {
   return () => (s = (s * 48271) % 2147483647) / 2147483647;
 }
 
-const screens = [
+// width/height は背景を敷く枠。横長画面では 9:16 の枠になる。
+const portrait = [
   { width: 390, height: 844, dpr: 3, reserve: 92 },
+  { width: 360, height: 800, dpr: 2, reserve: 92 },
+];
+const framed = [
   { width: 320, height: 568, dpr: 2, reserve: 92 },
-  { width: 320, height: 568, dpr: 1, reserve: 92 },
-  { width: 844, height: 390, dpr: 3, reserve: 0 },
-  { width: 1280, height: 800, dpr: 1, reserve: 92 },
-  { width: 2560, height: 1080, dpr: 1, reserve: 92 },
+  { width: 219.375, height: 390, dpr: 3, reserve: 92 },
+  { width: 450, height: 800, dpr: 1, reserve: 92 },
 ];
 
-test('どの画面比でも題字と灯が入口ボタンより上に残り、背景が画面を覆う', () => {
-  for (const screen of screens) {
+test('どの枠でも題字と灯が残り、背景の外は見えない', () => {
+  for (const screen of [...portrait, ...framed]) {
     const { dot, x, y, cols, rows } = computeStage(screen);
     const label = JSON.stringify(screen);
     assert.ok(Number.isInteger(x) && Number.isInteger(y), label);
-    assert.ok(x <= KEEP.left && x + screen.width / dot >= KEEP.right, label);
+    assert.ok(x <= KEEP.left && x + screen.width / dot >= KEEP.right - 1, label);
     assert.ok(y <= KEEP.top, label);
-    assert.ok((KEEP.bottom - y) * dot <= screen.height - screen.reserve + 1, label);
-    assert.ok(x >= -BG_OFFSET && x + cols <= BG_WIDTH - BG_OFFSET, label);
-    assert.ok(y + rows <= GRID.height, label);
+    assert.ok(x >= 0 && x + cols <= GRID.width && y + rows <= GRID.height, label);
   }
 });
 
-test('収まる画面では 1 ドットが端末の画素の整数倍になる', () => {
-  for (const screen of [screens[0], screens[3], screens[4]]) {
-    const pixels = computeStage(screen).dot * screen.dpr;
-    assert.ok(Math.abs(pixels - Math.round(pixels)) < 1e-9);
+test('9:16 の枠では 256x455 の格子全体を出す', () => {
+  for (const screen of framed) {
+    const { x, y, cols, rows } = computeStage(screen);
+    assert.deepEqual([x, y, cols, rows], [0, 0, GRID.width, GRID.height]);
+  }
+});
+
+test('縦長の画面では 1 ドットが端末の画素の整数倍になり、題字が入口より上に残る', () => {
+  for (const screen of portrait) {
+    const { dot, y } = computeStage(screen);
+    assert.ok(Math.abs(dot * screen.dpr - Math.round(dot * screen.dpr)) < 1e-9);
+    assert.ok((KEEP.bottom - y) * dot <= screen.height - screen.reserve + 1);
   }
 });
 

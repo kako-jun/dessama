@@ -11,10 +11,23 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  background: #000;
+}
+
+/* ゲーム画面は縦長。横長の画面では中央に 9:16 の枠を出し、左右は黒の余白にする */
+.stage-frame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, calc(100lvh * 9 / 16));
+  transform: translateX(-50%);
+  overflow: hidden;
+  container-type: size;
 }
 
 .stage-world {
-  --dot: max(100vw / 256, 100lvh / 455);
+  --dot: max(100cqw / 256, 100cqh / 455);
   --x: 0;
   --y: 0;
   position: absolute;
@@ -31,9 +44,9 @@
 }
 
 .stage-bg {
-  left: calc(-384 * var(--dot));
+  left: 0;
   top: 0;
-  width: calc(1024 * var(--dot));
+  width: calc(256 * var(--dot));
   height: calc(455 * var(--dot));
 }
 
@@ -76,7 +89,7 @@
   padding-bottom: max(36px, env(safe-area-inset-bottom));
 }
 
-/* 横向きの低い画面では、題字に重ならないよう入口を右下へ寄せる */
+/* 横向きの低い画面では、題字に重ならないよう入口を右の余白へ寄せる */
 @media (orientation: landscape) and (max-height: 500px) {
   .landing-cover {
     justify-items: end;
