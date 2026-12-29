@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GRID, KEEP, LOGO, computeStage } from '../src/lib/stage.mjs';
+import { LAMP, LIGHT_LEVELS, SEA_ROWS, SEA_TOP, createSea, lightLevel } from '../src/lib/sea.mjs';
 import { createSnow, createWeather, readChips, weatherCycle } from '../src/lib/snow.mjs';
 
 function seeded(seed) {
@@ -108,4 +109,34 @@ test('雪は半透明を使わず、吹雪で増える', () => {
   const calm = count({ wind: 0.3, density: 0.22 });
   const blizzard = count({ wind: 8, density: 1 });
   assert.ok(blizzard > calm * 3, `${calm} -> ${blizzard}`);
+});
+
+test('灯の明るさは細かい段で揺らぎ、同じ往復を繰り返さない', () => {
+  const levels = Array.from({ length: 12 * 30 }, (_, i) => lightLevel(i / 12));
+  assert.ok(levels.every(level => level >= 0 && level < LIGHT_LEVELS));
+  assert.ok(new Set(levels).size >= 16);
+  assert.ok(levels.every((level, i) => !i || Math.abs(level - levels[i - 1]) <= 6));
+  assert.notDeepEqual(levels.slice(0, 44), levels.slice(44, 88));
+});
+
+test('海は揺れても、止める画素と色の種類は保つ', () => {
+  const water = 0xff292921 >>> 0;
+  const rock = 0xff8c8c84 >>> 0;
+  const pixels = Uint32Array.from({ length: 256 * 455 }, (_, i) => (i % 3 ? water : rock));
+  const mask = new Uint8ClampedArray(256 * 455 * 4);
+  const still = 300 * 256 + 3;
+  mask[still * 4] = 255;
+  const sea = createSea(pixels, mask);
+  const draw = t => {
+    const out = new Uint32Array(256 * SEA_ROWS);
+    sea.draw(out, t, 0);
+    assert.equal(out[still - SEA_TOP * 256], pixels[still]);
+    assert.ok(out.every(color => color === water || color === rock));
+    return out;
+  };
+  assert.notDeepEqual(draw(0), draw(1));
+
+  const lamp = new Uint32Array(LAMP.width * LAMP.height);
+  sea.drawLamp(lamp, LIGHT_LEVELS - 1);
+  assert.ok(lamp.every(color => color === 0 || color >>> 24 === 255));
 });

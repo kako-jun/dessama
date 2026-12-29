@@ -1,17 +1,16 @@
 # /// script
 # dependencies = ["pillow"]
 # ///
-"""トップ画面の灯と反射のコマ、大粒の雪片を作る。
+"""トップ画面の海のマスクと、大粒の雪片を作る。
 
 使い方: uv run scripts/build-title-assets.py
 入力は assets/images/landing/ の title-bg.png (256x455) と scripts/title-flakes-atlas.webp (6x6 の雪片)。
-出力は title-glow.png と title-flakes.png。座標はすべて 256 ドット幅の論理格子。
+出力は title-sea-mask.png と title-flakes.png。座標はすべて 256 ドット幅の論理格子。
 """
-import math
 import random
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/images/landing"
@@ -22,85 +21,34 @@ atlas = Image.open(ROOT / "scripts/title-flakes-atlas.webp").getchannel("A")
 assert bg.size == (W, H)
 
 
-# --- 灯と海の反射 -----------------------------------------------------------
-RAMP = [(33, 41, 41), (66, 82, 66), (82, 99, 90), (107, 123, 107), (148, 165, 156), (206, 239, 181)]
-LIT = set(RAMP[1:])
-WATER = RAMP[0]
-SKY = [(41, 49, 58), (49, 58, 66)]
-GLOW_X, GLOW_Y, GLOW_W, GLOW_H = 32, 78, 108, 342
-STEPS = [0, 1, 2, 3, 4, 3, 2, 1]  # 5 段階の明るさを往復。3 が元の絵。
-SHIFT = [-3, -2, -1, 0, 1]
-BAND_PHASE = [0, 1, 0, -1]
-BAND_DX = [0, 1, 0, -1, 0, -1, 0, 1]
+# --- 海のマスク -------------------------------------------------------------
+# 揺らさないもの: 水平線より上、雪をかぶった岩、灯の浮き、灯柱。
+STILL = [
+    [(50, 285), (62, 280), (100, 296), (112, 308), (96, 312), (52, 296)],
+    [(186, 306), (214, 288), (232, 287), (256, 298), (256, 330), (220, 330), (188, 322)],
+    [(29, 372), (38, 363), (88, 376), (92, 420), (31, 420)],
+    [(0, 426), (30, 426), (100, 442), (130, 455), (0, 455)],
+    [(82, 171), (92, 171), (93, 188), (81, 188)],
+    [(160, 447), (226, 447), (226, 455), (160, 455)],
+    [(84, 95), (89, 95), (89, 175), (84, 175)],
+]
+# 灯の反射の光の色。
+LIT = {(66, 82, 66), (82, 99, 90), (107, 123, 107), (148, 165, 156), (206, 239, 181)}
 
 
-def snow_covered(x, y):
-    """雪をかぶった岩は光らせない。"""
-    rocks = [(94, 298, 44, 17), (58, 385, 34, 30)]
-    return any(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 for cx, cy, rx, ry in rocks)
-
-
-def reflective(x, y):
-    return 34 <= x < 138 and 188 <= y < 418 and not snow_covered(x, y) and bg.getpixel((x, y)) in LIT
-
-
-def reflection(frame, step):
+def sea_mask():
+    """赤=動かさない画素、緑=灯の明るさに合わせて光る画素。"""
+    still = Image.new("L", (W, H), 0)
+    draw = ImageDraw.Draw(still)
+    draw.rectangle((0, 0, W, 154), fill=255)
+    for polygon in STILL:
+        draw.polygon(polygon, fill=255)
+    lit = Image.new("L", (W, H), 0)
     for y in range(188, 418):
-        band = (y - 188) // 5
-        phase = step + BAND_PHASE[band % 4]
-        level = STEPS[phase % len(STEPS)]
-        dx = 0 if level == 3 else BAND_DX[(step + band) % len(BAND_DX)]
         for x in range(34, 138):
-            if snow_covered(x, y):
-                continue
-            original = bg.getpixel((x, y))
-            if reflective(x - dx, y):
-                index = RAMP.index(bg.getpixel((x - dx, y))) + SHIFT[level]
-                color = RAMP[max(0, min(len(RAMP) - 1, index))]
-            elif reflective(x, y):
-                color = WATER
-            else:
-                continue
-            if color != original:
-                frame.putpixel((x - GLOW_X, y - GLOW_Y), color + (255,))
-
-
-def lamp(frame, step):
-    level = STEPS[step]
-    if level == 3:
-        return
-    scale = [0.68, 0.8, 0.9, 1, 1.22][level]
-    core = [RAMP[3], RAMP[4], RAMP[5], RAMP[5], RAMP[5]][level]
-    for y in range(80, 116):
-        for x in range(66, 107):
-            original = bg.getpixel((x, y))
-            d = math.hypot(x - 85.6, y - 99)
-            pole = y >= 104 and abs(x - 86) <= 3
-            wire = y >= 103 and x >= 93
-            if pole or wire or d > 18 or original not in LIT | set(SKY):
-                continue
-            if d <= 5.6 * scale:
-                color = core
-            elif d <= 7.4 * scale:
-                color = RAMP[3] if level else RAMP[2]
-            elif d <= 9.4 * scale:
-                color = RAMP[2]
-            elif d <= 13.6 * scale:
-                color = RAMP[1]
-            else:
-                color = SKY[1] if original in LIT else original
-            if color != original:
-                frame.putpixel((x - GLOW_X, y - GLOW_Y), color + (255,))
-
-
-def glow_sheet():
-    sheet = Image.new("RGBA", (GLOW_W * len(STEPS), GLOW_H))
-    for step in range(len(STEPS)):
-        frame = Image.new("RGBA", (GLOW_W, GLOW_H))
-        reflection(frame, step)
-        lamp(frame, step)
-        sheet.paste(frame, (step * GLOW_W, 0))
-    return sheet
+            if not still.getpixel((x, y)) and bg.getpixel((x, y)) in LIT:
+                lit.putpixel((x, y), 255)
+    return Image.merge("RGB", (still, lit, Image.new("L", (W, H), 0)))
 
 
 # --- 大粒の雪片 -------------------------------------------------------------
@@ -136,5 +84,5 @@ def flake_sheet():
     return sheet
 
 
-glow_sheet().save(OUT / "title-glow.png", optimize=True)
+sea_mask().save(OUT / "title-sea-mask.png", optimize=True)
 flake_sheet().save(OUT / "title-flakes.png", optimize=True)

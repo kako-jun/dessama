@@ -1,9 +1,8 @@
 import { GRID, LOGO, computeStage } from './stage.mjs';
+import { LAMP, SEA_FPS, SEA_ROWS, createSea, lightLevel } from './sea.mjs';
 import { createSnow, createWeather, readChips } from './snow.mjs';
 
 const FRAME_MS = 1000 / 30;
-const GLOW_STEP_MS = 450; // 8 コマで一往復 3.6 秒
-const GLOW_STEPS = 8;
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -14,31 +13,38 @@ function loadImage(src) {
   });
 }
 
-async function loadChips(src) {
+async function loadPixels(src) {
   const image = await loadImage(src);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   context.drawImage(image, 0, 0);
-  return readChips(context.getImageData(0, 0, image.width, image.height).data, image.width);
+  return context.getImageData(0, 0, image.width, image.height);
 }
 
 export async function startTitleScene(root) {
   const frameBox = root.querySelector('.stage-frame');
   const world = root.querySelector('.stage-world');
   const snowCanvas = root.querySelector('.stage-snow');
-  const glowCanvas = root.querySelector('.stage-glow');
+  const seaCanvas = root.querySelector('.stage-sea');
+  const lampCanvas = root.querySelector('.stage-lamp');
+  const background = root.querySelector('.stage-bg');
   const title = root.querySelector('.landing-title');
   const cover = document.querySelector('.landing-cover');
   const enter = document.querySelector('.landing-enter');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const snowContext = snowCanvas.getContext('2d');
-  const glowContext = glowCanvas.getContext('2d');
+  const seaContext = seaCanvas.getContext('2d');
+  const lampContext = lampCanvas.getContext('2d');
+  const seaImage = seaContext.createImageData(256, SEA_ROWS);
+  const seaPixels = new Uint32Array(seaImage.data.buffer);
+  const lampImage = lampContext.createImageData(LAMP.width, LAMP.height);
+  const lampPixels = new Uint32Array(lampImage.data.buffer);
 
   let stage;
   let chips = [];
-  let glow;
+  let sea;
   let snow;
   let image;
   let pixels;
@@ -47,21 +53,34 @@ export async function startTitleScene(root) {
   let last = 0;
   let frame = 0;
   let coverVisible = true;
-  let glowStep = -1;
+  let seaStep = -1;
+  let lampLevel = -1;
 
   function scrollTitle() {
     if (!stage) return;
     title.style.transform = `translateY(calc(${-Math.round(window.scrollY / stage.dot)} * var(--dot)))`;
   }
 
-  // 灯と反射は段が変わった時だけ描き直す。
-  function paintGlow() {
-    const step = glow && !reducedMotion.matches ? Math.floor(elapsed / GLOW_STEP_MS) % GLOW_STEPS : -1;
-    if (step === glowStep) return;
-    glowStep = step;
-    glowContext.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
-    if (step < 0) return;
-    glowContext.drawImage(glow, step * glowCanvas.width, 0, glowCanvas.width, glowCanvas.height, 0, 0, glowCanvas.width, glowCanvas.height);
+  // 海は 12 コマ/秒、灯は明るさの段が変わった時だけ描き直す。動きを止める時は原画を見せる。
+  function paintSea() {
+    const step = sea && !reducedMotion.matches ? Math.floor((elapsed / 1000) * SEA_FPS) : -1;
+    if (step === seaStep) return;
+    seaStep = step;
+    if (step < 0) {
+      lampLevel = -1;
+      seaContext.clearRect(0, 0, 256, SEA_ROWS);
+      lampContext.clearRect(0, 0, LAMP.width, LAMP.height);
+      return;
+    }
+    const t = step / SEA_FPS;
+    const level = lightLevel(t);
+    // 画面に見える列だけ計算して送る。
+    sea.draw(seaPixels, t, level, stage.x, stage.x + stage.cols);
+    seaContext.putImageData(seaImage, 0, 0, stage.x, 0, stage.cols, SEA_ROWS);
+    if (level === lampLevel) return;
+    lampLevel = level;
+    sea.drawLamp(lampPixels, level);
+    lampContext.putImageData(lampImage, 0, 0);
   }
 
   function paintSnow() {
@@ -110,7 +129,11 @@ export async function startTitleScene(root) {
     world.style.setProperty('--y', stage.y);
     world.style.setProperty('--cols', stage.cols);
     world.style.setProperty('--rows', stage.rows);
-    if (resized) resetSnow();
+    if (resized) {
+      resetSnow();
+      seaStep = -1;
+      paintSea();
+    }
     scrollTitle();
   }
 
@@ -123,7 +146,7 @@ export async function startTitleScene(root) {
     elapsed += dt;
     snow.step(dt / 1000, weather(elapsed / 1000));
     paintSnow();
-    paintGlow();
+    paintSea();
   }
 
   function update() {
@@ -147,7 +170,7 @@ export async function startTitleScene(root) {
     weather = createWeather();
     elapsed = 0;
     resetSnow();
-    paintGlow();
+    paintSea();
     update();
   });
   new IntersectionObserver(entries => {
@@ -156,9 +179,11 @@ export async function startTitleScene(root) {
   }).observe(cover);
 
   // 読み込めない素材があっても、残りだけで動かす。
-  const [loadedChips, loadedGlow] = await Promise.allSettled([loadChips(root.dataset.flakes), loadImage(root.dataset.glow)]);
-  chips = loadedChips.value ?? [];
-  glow = loadedGlow.value;
+  const [chipData, bgData, maskData] = (await Promise.allSettled(
+    [root.dataset.flakes, background.src, root.dataset.mask].map(loadPixels),
+  )).map(result => result.value);
+  if (chipData) chips = readChips(chipData.data, chipData.width);
+  if (bgData && maskData) sea = createSea(new Uint32Array(bgData.data.buffer), maskData.data);
   resetSnow();
   update();
 }

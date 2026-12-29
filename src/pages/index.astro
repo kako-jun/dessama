@@ -4,7 +4,7 @@ import '../styles/landing.css';
 import { chapters } from '../lib/chapters.mjs';
 import titleBg from '../../assets/images/landing/title-bg.png';
 import titleLogo from '../../assets/images/landing/title-logo.png';
-import titleGlow from '../../assets/images/landing/title-glow.png';
+import titleSeaMask from '../../assets/images/landing/title-sea-mask.png';
 import titleFlakes from '../../assets/images/landing/title-flakes.png';
 import SiteFooter from "../components/SiteFooter.astro";
 ---
@@ -19,11 +19,12 @@ import SiteFooter from "../components/SiteFooter.astro";
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hina+Mincho&display=swap">
   </head>
   <body class="landing">
-    <div class="landing-sea" data-glow={titleGlow.src} data-flakes={titleFlakes.src}>
+    <div class="landing-sea" data-mask={titleSeaMask.src} data-flakes={titleFlakes.src}>
       <div class="stage-frame">
         <div class="stage-world">
           <img class="stage-bg" src={titleBg.src} width={titleBg.width} height={titleBg.height} alt="" loading="eager" fetchpriority="high">
-          <canvas class="stage-glow" width="108" height="342" aria-hidden="true"></canvas>
+          <canvas class="stage-sea" width="256" height="300" aria-hidden="true"></canvas>
+          <canvas class="stage-lamp" width="41" height="36" aria-hidden="true"></canvas>
           <h1 id="game-title" class="landing-title"><img src={titleLogo.src} alt="でっさまの夜" width={titleLogo.width} height={titleLogo.height} fetchpriority="high"></h1>
           <canvas class="stage-snow" width="1" height="1" aria-hidden="true"></canvas>
         </div>

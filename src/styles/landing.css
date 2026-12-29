@@ -49,11 +49,18 @@
   height: calc(455 * var(--dot));
 }
 
-.stage-glow {
-  left: calc(32 * var(--dot));
-  top: calc(78 * var(--dot));
-  width: calc(108 * var(--dot));
-  height: calc(342 * var(--dot));
+.stage-sea {
+  left: 0;
+  top: calc(155 * var(--dot));
+  width: calc(256 * var(--dot));
+  height: calc(300 * var(--dot));
+}
+
+.stage-lamp {
+  left: calc(66 * var(--dot));
+  top: calc(80 * var(--dot));
+  width: calc(41 * var(--dot));
+  height: calc(36 * var(--dot));
 }
 
 .landing-title {
