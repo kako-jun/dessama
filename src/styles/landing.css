@@ -19,7 +19,7 @@
   position: absolute;
   inset: 0;
   object-fit: cover;
-  object-position: 50% 80%;
+  object-position: 50% 22%;
   transform: scale(var(--sea-zoom));
   transform-origin: 50% 68%;
 }
@@ -99,12 +99,6 @@
 
 .landing-story .story-list {
   margin-top: 1.75rem;
-}
-
-@media (max-aspect-ratio: 3/4) {
-  .landing-sea img {
-    object-position: center bottom;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
