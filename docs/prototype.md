@@ -28,6 +28,8 @@
 
 背景 `title-bg.png` と題字 `title-logo.png`（いずれも 256x455、`assets/images/landing/`）が原画。海のマスク `title-sea-mask.png` と大粒の雪片 `title-flakes.png` は生成物で、`uv run scripts/build-title-assets.py` が背景と `scripts/title-flakes-atlas.webp`（6x6 の雪片アトラス、384px）から作る。
 
+題字の横書き版 `title-logo-yoko.png`（476x95、透過）は生成物で、`uv run scripts/build-title-logo-yoko.py` が `title-logo.png` の字をドットのまま切り出して横に並べて作る。横に長い場所で題字を見せるときに使う。トップページは縦書きのまま。
+
 ## フッター
 
 章一覧と各章ページの末尾に `src/components/SiteFooter.astro` の奥付を置く。作品名の右にビルド日時の日本時間の日付を `vYYYY-MM-DD` で表示する。`npm run build` が `PUBLIC_BUILD_DATE` を設定し、開発時は `vdev` と表示する。QR コードは 120px 四方の予定地として用意し、素材が完成したら画像と差し替える。作者のサイト（llll-ll.com）と著作権表記、Nostalgic の訪問数（ID `dessama-9074e5e0`、`type="total"`、`format="text"`）をその下に並べる。
