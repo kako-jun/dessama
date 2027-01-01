@@ -27,9 +27,7 @@
 
 ## ドキュメント
 
-企画の正本は [`docs/concept.md`](docs/concept.md)。notes 側の `dev/dessama.md` は
-非公開情報を含む索引。
-
+企画の正本は [`docs/concept.md`](docs/concept.md)。
 - [本編プロトタイプ](docs/prototype.md)
 - [人物設定（草案）](docs/character-design-draft.md)
 - [時系列](docs/timeline.md)
