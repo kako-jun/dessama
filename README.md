@@ -1,5 +1,10 @@
 # でっさまの夜
 
+<p>
+  <a href="https://nostalgic.llll-ll.com"><img src="https://api.nostalgic.llll-ll.com/visit?action=increment&id=github-eea516c6&format=image&theme=github" alt="Visitors" align="middle"></a>
+  <a href="https://nostalgic.llll-ll.com/yokoso"><img src="https://api.nostalgic.llll-ll.com/yokoso?action=get&id=github-eea516c6&format=image" alt="Welcome" align="middle"></a>
+</p>
+
 『かまいたちの夜』をリスペクトした推理サウンドノベル。実在する桔梗庵を雪に閉ざし、
 アノマリーシリーズと同じ世界観・キャラクターで物語を描く。
 
