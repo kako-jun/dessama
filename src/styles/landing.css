@@ -90,6 +90,8 @@
   display: grid;
   justify-items: center;
   align-items: end;
+  align-content: end;
+  gap: 14px;
   min-height: 100svh;
   padding: 24px;
   padding-bottom: max(36px, env(safe-area-inset-bottom));
@@ -119,6 +121,45 @@
 
 .landing-enter:hover {
   background: #05080cb3;
+}
+
+/* 波の音ボタンは入口と同じ作り。再生中は灯のような点が灯る。 */
+.landing-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 48px;
+  padding: 10px 24px;
+  border: 0;
+  border-block: 1px solid #e0ebf16b;
+  color: #f1f4f8;
+  background: #05080c4d;
+  font: inherit;
+  letter-spacing: .1em;
+  text-shadow: 0 2px 8px #000;
+  cursor: pointer;
+}
+
+.landing-wave:hover {
+  background: #05080cb3;
+}
+
+.landing-wave .wave-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #e0ebf16b;
+  background: transparent;
+}
+
+.landing-wave.is-playing {
+  background: #05080cb3;
+}
+
+.landing-wave.is-playing .wave-mark {
+  border-color: #cfefb5;
+  background: #cfefb5;
+  box-shadow: 0 0 8px 2px #cfefb580;
 }
 
 .landing-story {

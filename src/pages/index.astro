@@ -15,6 +15,11 @@ import SiteFooter from "../components/SiteFooter.astro";
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#080c15">
     <meta name="robots" content="noindex">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>でっさまの夜</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hina+Mincho&display=swap">
   </head>
@@ -33,6 +38,11 @@ import SiteFooter from "../components/SiteFooter.astro";
     <main class="landing-content">
       <section class="landing-cover" aria-labelledby="game-title">
         <a class="landing-enter" href="#story">本編を読む <span aria-hidden="true">↓</span></a>
+        <button class="landing-wave" type="button" data-wave-toggle aria-pressed="false">波の音 <span class="wave-mark" aria-hidden="true"></span></button>
+        <audio data-wave loop preload="none">
+          <source src="/sounds/wave-loop.mp3" type="audio/mpeg">
+          <source src="/sounds/wave-loop.ogg" type="audio/ogg">
+        </audio>
       </section>
       <section id="story" class="landing-story" aria-labelledby="story-title">
         <div class="landing-story-inner">
@@ -50,6 +60,7 @@ import SiteFooter from "../components/SiteFooter.astro";
       import { chapters } from '../lib/chapters.mjs';
       import { browserStorage, isUnlocked, readState } from '../lib/progress.mjs';
       import { startTitleScene } from '../lib/titleScene.mjs';
+      import { shouldAutoplayWave, writeWaveMuted } from '../lib/waveSound.mjs';
 
       function render() {
         const state = readState(browserStorage(window));
@@ -67,6 +78,46 @@ import SiteFooter from "../components/SiteFooter.astro";
 
       const stage = document.querySelector<HTMLElement>('.landing-sea');
       if (stage) startTitleScene(stage);
+
+      // 波の音: 通常はボタンを押した時だけ。PWA として起動した時だけ自動再生を試み、
+      // 止められたら黙ってボタンのままにする (エラーにはしない)。
+      const waveAudio = document.querySelector<HTMLAudioElement>('[data-wave]');
+      const waveToggle = document.querySelector<HTMLButtonElement>('[data-wave-toggle]');
+      if (waveAudio && waveToggle) {
+        const storage = browserStorage(window);
+        const syncWave = () => {
+          const playing = !waveAudio.paused && !waveAudio.ended;
+          waveToggle.setAttribute('aria-pressed', String(playing));
+          waveToggle.classList.toggle('is-playing', playing);
+        };
+        waveAudio.addEventListener('play', syncWave);
+        waveAudio.addEventListener('pause', syncWave);
+        waveAudio.addEventListener('ended', syncWave);
+        waveToggle.addEventListener('click', async () => {
+          if (waveAudio.paused) {
+            try {
+              await waveAudio.play();
+              writeWaveMuted(storage, false);
+            } catch { /* 再生できなくても表示だけ元に戻す */ }
+          } else {
+            waveAudio.pause();
+            writeWaveMuted(storage, true);
+          }
+          syncWave();
+        });
+        syncWave();
+        if (shouldAutoplayWave(window, storage)) {
+          waveAudio.play()
+            .then(() => writeWaveMuted(storage, false))
+            .catch(() => syncWave());
+        }
+      }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
     </script>
   </body>
 </html>
