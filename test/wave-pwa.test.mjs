@@ -145,7 +145,7 @@ test('SW: 章ページの応答でトップのキャッシュを上書きしな�
   let online = true;
   const { handlers, store, callFetch } = loadServiceWorker(async req => {
     if (!online) throw new Error('offline');
-    return fakeResponse(req.url.endsWith('/') || req.url === 'https://example.jp/' ? 'TOP' : `PAGE:${req.url}`);
+    return fakeResponse(new URL(req.url).pathname === '/' ? 'TOP' : `PAGE:${req.url}`);
   });
   let installed;
   handlers.install({ waitUntil: p => { installed = p; } });
