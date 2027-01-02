@@ -1,0 +1,69 @@
+---
+// PWA インストール促しバナー。せおはやみ（theo-hayami の PwaInstallBanner）と同じ流れ:
+// - `beforeinstallprompt` を preventDefault() で捕まえ、独自バナーで「追加する」を促す
+// - 却下（閉じる、または prompt 後の userChoice が "dismissed"）は localStorage に
+//   恒久記憶し、以後は出さない（判定/記憶は ../lib/pwaInstall.mjs）
+// - 既にインストール済み（standalone）ならリスナーすら張らない
+// - iOS Safari では beforeinstallprompt が発火しないためバナーは出ない（同じ割り切り）
+// - 表示位置は画面上部の固定。海シーン（.landing-sea）は pointer-events: none のまま
+//   触らず、バナー側だけ操作を受け付ける（スタイルは ../styles/landing.css）。
+// - live region は読み込み時から DOM に置き、hidden の付け外しで出し入れする。
+---
+
+<div class="pwa-install-banner" data-pwa-install-banner role="status" aria-live="polite" hidden>
+  <div class="pwa-install-banner-panel">
+    <p class="pwa-install-banner-message">ホーム画面に追加すると、次からすぐ開けます。</p>
+    <button class="pwa-install-banner-install" type="button" data-pwa-install>追加する</button>
+    <button class="pwa-install-banner-dismiss" type="button" data-pwa-install-dismiss aria-label="閉じる">×</button>
+  </div>
+</div>
+
+<script>
+  import { browserStorage } from '../lib/progress.mjs';
+  import { isStandalone } from '../lib/waveSound.mjs';
+  import { readInstallDismissed, shouldShowInstallPrompt, writeInstallDismissed } from '../lib/pwaInstall.mjs';
+
+  const banner = document.querySelector<HTMLElement>('[data-pwa-install-banner]');
+  const installBtn = banner?.querySelector<HTMLButtonElement>('[data-pwa-install]');
+  const dismissBtn = banner?.querySelector<HTMLButtonElement>('[data-pwa-install-dismiss]');
+
+  if (banner && installBtn && dismissBtn) {
+    const standalone = isStandalone(window);
+    // 既にインストール済みなら表示する余地を最初から作らない。
+    if (!standalone) {
+      const storage = browserStorage(window);
+      let deferredEvent: any = null;
+
+      const hideBanner = () => {
+        banner.hidden = true;
+        deferredEvent = null;
+      };
+
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredEvent = event;
+        if (shouldShowInstallPrompt(true, standalone, readInstallDismissed(storage))) {
+          banner.hidden = false;
+        }
+      });
+
+      window.addEventListener('appinstalled', hideBanner);
+
+      installBtn.addEventListener('click', async () => {
+        if (!deferredEvent) return;
+        const promptEvent = deferredEvent;
+        try {
+          await promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          if (outcome === 'dismissed') writeInstallDismissed(storage);
+        } catch { /* prompt 済み等の失敗は握りつぶす（バナーは閉じるだけでよい） */ }
+        hideBanner();
+      });
+
+      dismissBtn.addEventListener('click', () => {
+        writeInstallDismissed(storage);
+        hideBanner();
+      });
+    }
+  }
+</script>

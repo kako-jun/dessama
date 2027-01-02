@@ -2,7 +2,7 @@
 // ページは network-first（新しい本文を優先し、落ちている時だけキャッシュ）、
 // 静的資産は cache-first。更新時に自動リロードはしない。
 // 注意: precache 対象やキャッシュ対象の内容を差し替えたら CACHE の版を上げること。
-const CACHE = 'dessama-v1';
+const CACHE = 'dessama-v2';
 const PRECACHE = [
   '/',
   '/manifest.webmanifest',
