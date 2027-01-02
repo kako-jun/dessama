@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
 import { isStandalone, readWaveMuted, shouldAutoplayWave, waveMutedKey, writeWaveMuted } from '../src/lib/waveSound.mjs';
 
 const pub = name => new URL(`../public/${name}`, import.meta.url);
@@ -66,6 +67,8 @@ test('manifest が妥当で、参照するアイコンと実寸が一致する',
   const byPurpose = purpose => manifest.icons.filter(icon => icon.purpose === purpose);
   assert.ok(byPurpose('any').length >= 2);
   assert.ok(byPurpose('maskable').length >= 1);
+  const anySizes = byPurpose('any').map(icon => icon.sizes).sort();
+  assert.deepEqual(anySizes, ['192x192', '512x512']);
   for (const icon of manifest.icons) {
     const path = icon.src.replace(/^\//, '');
     assert.ok(existsSync(pub(path)), icon.src);
@@ -86,6 +89,86 @@ test('波の音のファイルと Service Worker が public にある', () => {
     assert.ok(sw.includes(entry), entry);
     assert.ok(existsSync(pub(entry.slice(1))), entry);
   }
+});
+
+/** sw.js をモック環境で読み、install/fetch ハンドラを実際に呼ぶ。 */
+function loadServiceWorker(fetchImpl) {
+  const store = new Map();
+  const keyOf = req => (typeof req === 'string' ? new URL(req, 'https://example.jp').pathname : new URL(req.url).pathname);
+  const cache = {
+    add: async url => {
+      const res = await fetchImpl({ url: new URL(url, 'https://example.jp').href, method: 'GET', mode: 'same-origin' });
+      if (!res.ok) throw new Error(`add failed: ${url}`);
+      store.set(keyOf(url), res);
+    },
+    put: async (req, res) => { store.set(keyOf(req), res); },
+    match: async req => store.get(keyOf(req)),
+  };
+  const handlers = {};
+  const sandbox = {
+    URL,
+    console,
+    fetch: fetchImpl,
+    location: { origin: 'https://example.jp' },
+    clients: { claim: async () => {} },
+    skipWaiting: async () => {},
+    addEventListener: (type, fn) => { handlers[type] = fn; },
+    caches: {
+      open: async () => cache,
+      keys: async () => ['dessama-v1'],
+      delete: async () => true,
+      match: async req => store.get(keyOf(req)),
+    },
+  };
+  sandbox.self = sandbox;
+  runInContext(readFileSync(pub('sw.js'), 'utf8'), createContext(sandbox));
+  const callFetch = request => {
+    let responded;
+    handlers.fetch({
+      request,
+      respondWith: promise => { responded = promise; },
+      waitUntil: promise => promise,
+    });
+    return responded;
+  };
+  return { handlers, store, callFetch };
+}
+
+const fakeResponse = (body, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  body,
+  clone() { return fakeResponse(body, status); },
+});
+
+test('SW: 章ページの応答でトップのキャッシュを上書きしない', async () => {
+  let online = true;
+  const { handlers, store, callFetch } = loadServiceWorker(async req => {
+    if (!online) throw new Error('offline');
+    return fakeResponse(req.url.endsWith('/') || req.url === 'https://example.jp/' ? 'TOP' : `PAGE:${req.url}`);
+  });
+  let installed;
+  handlers.install({ waitUntil: p => { installed = p; } });
+  await installed;
+  assert.equal(store.get('/')?.body, 'TOP');
+
+  const chapter = await callFetch({ url: 'https://example.jp/main/prologue/', method: 'GET', mode: 'navigate' });
+  assert.ok(chapter.body.startsWith('PAGE:'));
+  assert.equal(store.get('/')?.body, 'TOP', '章ページで / を上書きしていない');
+
+  online = false;
+  const offlineTop = await callFetch({ url: 'https://example.jp/', method: 'GET', mode: 'navigate' });
+  assert.equal(offlineTop.body, 'TOP');
+});
+
+test('SW: エラー応答はキャッシュに書かず、音声は SW を通さない', async () => {
+  const { store, callFetch } = loadServiceWorker(async () => fakeResponse('ERR', 500));
+  const res = await callFetch({ url: 'https://example.jp/', method: 'GET', mode: 'navigate' });
+  assert.equal(res.status, 500);
+  assert.equal(store.has('/'), false, '500 を / に保存していない');
+
+  const audio = callFetch({ url: 'https://example.jp/sounds/wave-loop.mp3', method: 'GET', mode: 'no-cors' });
+  assert.equal(audio, undefined, '音声リクエストには respondWith しない');
 });
 
 test('トップに波の音ボタンと audio、manifest と SW 登録がある', () => {
