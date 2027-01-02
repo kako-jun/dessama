@@ -30,7 +30,7 @@ self.addEventListener('activate', event => {
   );
 });
 
-async function networkFirst(event, request, cacheKey) {
+async function networkFirst(request, cacheKey, fallbackToTop) {
   try {
     const response = await fetch(request);
     if (response.ok && cacheKey) {
@@ -42,7 +42,8 @@ async function networkFirst(event, request, cacheKey) {
     return response;
   } catch {
     const cached = await caches.match(request);
-    return cached ?? caches.match('/');
+    // トップへのフォールバックはページ遷移だけ。manifest 等に HTML を返すと壊れる。
+    return fallbackToTop ? cached ?? caches.match('/') : cached;
   }
 }
 
@@ -56,11 +57,11 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     // キャッシュに書くのはトップの応答だけ。他のページの応答で '/' を上書きしない。
-    event.respondWith(networkFirst(event, request, url.pathname === '/' ? '/' : undefined));
+    event.respondWith(networkFirst(request, url.pathname === '/' ? '/' : undefined, true));
     return;
   }
   if (url.pathname === '/manifest.webmanifest') {
-    event.respondWith(networkFirst(event, request, request));
+    event.respondWith(networkFirst(request, request, false));
     return;
   }
 

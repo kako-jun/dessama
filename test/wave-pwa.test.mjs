@@ -171,6 +171,24 @@ test('SW: エラー応答はキャッシュに書かず、音声は SW を通さ
   assert.equal(audio, undefined, '音声リクエストには respondWith しない');
 });
 
+test('SW: manifest のオフライン時はキャッシュの manifest を返し、トップHTMLは返さない', async () => {
+  let online = true;
+  const { handlers, callFetch } = loadServiceWorker(async req => {
+    if (!online) throw new Error('offline');
+    return fakeResponse(new URL(req.url).pathname === '/' ? 'TOP' : `BODY:${new URL(req.url).pathname}`);
+  });
+  let installed;
+  handlers.install({ waitUntil: p => { installed = p; } });
+  await installed;
+  online = false;
+  const manifest = await callFetch({ url: 'https://example.jp/manifest.webmanifest', method: 'GET', mode: 'no-cors' });
+  assert.equal(manifest.body, 'BODY:/manifest.webmanifest');
+
+  const fresh = loadServiceWorker(async () => { throw new Error('offline'); });
+  const missing = await fresh.callFetch({ url: 'https://example.jp/manifest.webmanifest', method: 'GET', mode: 'no-cors' });
+  assert.equal(missing, undefined, 'キャッシュが無い時はトップHTMLを manifest として返さない');
+});
+
 test('トップに波の音ボタンと audio、manifest と SW 登録がある', () => {
   const index = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
   assert.match(index, /data-wave-toggle[^>]*aria-pressed="false"/);
