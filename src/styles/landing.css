@@ -162,6 +162,75 @@
   box-shadow: 0 0 8px 2px #cfefb580;
 }
 
+/* インストール促しバナーは画面上部に固定。外側は操作を通し、パネルだけ受ける。
+   海シーン（.landing-sea）は pointer-events: none のままで、題字は中央、入口は
+   下部なので、上部の帯はどちらも塞がない。 */
+.pwa-install-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top)) 12px 0;
+  pointer-events: none;
+}
+
+.pwa-install-banner[hidden] {
+  display: none;
+}
+
+.pwa-install-banner-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(92vw, 34rem);
+  padding: 8px 8px 8px 18px;
+  border-block: 1px solid #e0ebf16b;
+  color: #f1f4f8;
+  background: #05080cd9;
+  text-shadow: 0 2px 8px #000;
+  letter-spacing: .05em;
+  pointer-events: auto;
+}
+
+.pwa-install-banner-message {
+  margin: 0;
+  font-size: .9rem;
+}
+
+.pwa-install-banner-install {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 0;
+  border-block: 1px solid #e0ebf16b;
+  color: #f1f4f8;
+  background: #05080c80;
+  font: inherit;
+  letter-spacing: .1em;
+  text-shadow: 0 2px 8px #000;
+  cursor: pointer;
+}
+
+.pwa-install-banner-install:hover {
+  background: #05080cb3;
+}
+
+.pwa-install-banner-dismiss {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  color: #c7d0dc;
+  background: none;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
 .landing-story {
   min-height: 75svh;
   padding: clamp(48px, 12vh, 120px) 24px;
